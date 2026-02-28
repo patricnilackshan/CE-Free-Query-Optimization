@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Project Proposal — Simpli-Squared</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Georgia', serif;
+      background: #f5f5f0;
+      color: #1a1a1a;
+      padding: 40px 20px;
+    }
+    .page {
+      max-width: 780px;
+      margin: 0 auto;
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      padding: 56px 64px;
+      box-shadow: 0 2px 16px rgba(0,0,0,0.08);
+    }
+    .header-meta {
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      color: #888;
+      letter-spacing: 0.04em;
+      margin-bottom: 6px;
+    }
+    h1 {
+      font-size: 22px;
+      font-weight: bold;
+      color: #1a1a1a;
+      line-height: 1.3;
+      margin-bottom: 4px;
+    }
+    .subtitle {
+      font-size: 13px;
+      color: #555;
+      margin-bottom: 32px;
+      padding-bottom: 20px;
+      border-bottom: 2px solid #e8e8e8;
+    }
+    .section {
+      margin-bottom: 28px;
+    }
+    .section-label {
+      font-family: 'Courier New', monospace;
+      font-size: 11px;
+      font-weight: bold;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #2563eb;
+      margin-bottom: 10px;
+    }
+    .paper-title {
+      font-size: 15px;
+      font-weight: bold;
+      color: #1a1a1a;
+      margin-bottom: 4px;
+    }
+    .paper-authors {
+      font-size: 13px;
+      color: #555;
+      font-style: italic;
+    }
+    p {
+      font-size: 14px;
+      line-height: 1.75;
+      color: #333;
+      margin-bottom: 10px;
+    }
+    .highlight-box {
+      background: #eff6ff;
+      border-left: 4px solid #2563eb;
+      padding: 12px 16px;
+      border-radius: 0 4px 4px 0;
+      margin: 12px 0 16px 0;
+      font-size: 14px;
+      color: #1e40af;
+      line-height: 1.6;
+    }
+    .contribution {
+      margin-bottom: 18px;
+      padding: 16px 18px;
+      border: 1px solid #e8e8e8;
+      border-radius: 6px;
+      background: #fafafa;
+    }
+    .contribution-title {
+      font-size: 14px;
+      font-weight: bold;
+      color: #1a1a1a;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .badge {
+      display: inline-block;
+      background: #2563eb;
+      color: #fff;
+      font-family: 'Courier New', monospace;
+      font-size: 11px;
+      font-weight: bold;
+      padding: 2px 8px;
+      border-radius: 3px;
+      letter-spacing: 0.05em;
+    }
+    .badge.c2 { background: #7c3aed; }
+    .badge.c3 { background: #059669; }
+    .contribution p {
+      margin-bottom: 0;
+    }
+    .wordcount {
+      margin-top: 32px;
+      padding-top: 16px;
+      border-top: 1px solid #e8e8e8;
+      font-family: 'Courier New', monospace;
+      font-size: 11px;
+      color: #aaa;
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <div class="header-meta">Database Internals Module &nbsp;·&nbsp; University of Moratuwa &nbsp;·&nbsp; 8th Semester CSE &nbsp;·&nbsp; Group [X]</div>
+  <h1>Simpli-Squared: When to Abandon Cardinality Estimation</h1>
+  <div class="subtitle">Project Proposal &nbsp;·&nbsp; February 2026</div>
+
+  <!-- Selected Paper -->
+  <div class="section">
+    <div class="section-label">Selected Paper</div>
+    <div class="paper-title">Simpli-Squared: Optimizing Without Cardinality Estimates</div>
+    <div class="paper-authors">Asoke Datta, Brian Tsan, Yesdaulet Izenov, Florin Rusu &mdash; SiMoD Workshop @ ACM SIGMOD 2024</div>
+  </div>
+
+  <!-- What the paper does -->
+  <div class="section">
+    <div class="section-label">What the Paper Does</div>
+    <p>
+      Query optimizers in relational databases decide in what order to join tables. To do this, they
+      estimate how many rows each intermediate step will produce — called <strong>cardinality estimation (CE)</strong>.
+      These estimates are notoriously inaccurate for complex multi-join queries, often producing
+      catastrophically slow query plans.
+    </p>
+    <p>
+      Simpli-Squared proposes abandoning CE entirely. It uses only two inputs: actual table sizes and
+      whether each join connects a foreign key to a primary key (1-to-many) or two foreign keys (many-to-many).
+      Using the formula <strong>Cost = |FK| / 2<sup>T</sup></strong>, it avoids many-to-many joins early,
+      naturally landing in high-quality join order clusters. Crucially, it operates as a
+      <strong>query rewriter</strong> — no database engine modification is required.
+    </p>
+    <p>
+      On the Join Order Benchmark (JOB, 113 queries on the IMDB movie database), the paper reports
+      Simpli-Squared completes in ~285s versus PostgreSQL's ~350s — approximately 20% faster.
+    </p>
+    <div class="highlight-box">
+      &#10003;&nbsp; We independently reproduced this result: <strong>Simpli-Squared 212.85s vs PostgreSQL 289.66s (+26.5% speedup)</strong>
+      on the non-indexed setting, confirming the paper's core claim.
+    </div>
+  </div>
+
+  <!-- Contributions -->
+  <div class="section">
+    <div class="section-label">Our Contributions</div>
+    <p style="margin-bottom:14px;">The original paper leaves three concrete gaps open, which we address:</p>
+
+    <div class="contribution">
+      <div class="contribution-title">
+        <span class="badge">C1</span> TPC-DS Evaluation
+      </div>
+      <p>
+        The paper exclusively tests on JOB (IMDB data, OLTP-style joins). TPC-DS is the industry-standard
+        analytical benchmark — 99 queries with star-schema joins, aggregations, and CTEs. No prior work
+        has evaluated Simpli-Squared on TPC-DS. Running this will reveal whether CE-free join ordering
+        generalises to data warehouse workloads or is specific to the JOB domain.
+      </p>
+    </div>
+
+    <div class="contribution">
+      <div class="contribution-title">
+        <span class="badge c2">C2</span> Characterising When CE-Free Fails
+      </div>
+      <p>
+        Our preliminary results show Simpli-Squared's advantage reverses dramatically when FK indexes
+        are present: it goes from <strong>+26.5% faster</strong> to <strong>10&times; slower</strong> than native PostgreSQL.
+        Combined with TPC-DS results, we will systematically identify the query and database patterns
+        (index availability, join graph structure, unavoidable many-to-many joins) where CE-free ordering
+        breaks down — producing the first empirical map of Simpli-Squared's failure conditions.
+      </p>
+    </div>
+
+    <div class="contribution">
+      <div class="contribution-title">
+        <span class="badge c3">C3</span> Adaptive Selective Estimation Framework
+      </div>
+      <p>
+        Building on C2, we propose a lightweight switching mechanism: use Simpli-Squared as the default,
+        but selectively trigger CE when the query exhibits high-risk patterns — unavoidable many-to-many
+        joins, dense join graph cycles, or indexed operator choices requiring cardinality information.
+        This hybrid approach aims to combine the robustness of CE-free ordering with the precision of CE
+        exactly where it matters. We implement and evaluate this on both JOB and TPC-DS.
+      </p>
+    </div>
+  </div>
+
+  <!-- Expected Outcomes -->
+  <div class="section">
+    <div class="section-label">Expected Outcomes</div>
+    <p>
+      TPC-DS will expose the limits of the heuristic FK detection in the original code. C2 will produce
+      a clear characterisation of when CE-free methods are safe to apply. C3 will show whether a simple
+      switching rule recovers performance in the failure cases without sacrificing the gains where
+      CE-free already wins.
+    </p>
+  </div>
+
+  <div class="wordcount">~400 words</div>
+</div>
+</body>
+</html>

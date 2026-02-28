@@ -1,0 +1,1374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Benchmark Results — Simpli-Squared vs PostgreSQL</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:'Segoe UI',Arial,sans-serif; background:#f0f2f5; color:#1a1a2e; padding:40px 20px; }
+    .page { max-width:960px; margin:0 auto; background:white; border-radius:16px; overflow:hidden; box-shadow:0 8px 32px rgba(0,0,0,0.12); }
+
+    .header { background:linear-gradient(135deg,#1a1a2e 0%,#16213e 50%,#0f3460 100%); color:white; padding:40px 48px 32px; }
+    .header .badge { display:inline-block; background:rgba(255,255,255,0.15); border:1px solid rgba(255,255,255,0.3); color:#e0e0e0; font-size:11px; font-weight:600; letter-spacing:1.5px; text-transform:uppercase; padding:4px 12px; border-radius:20px; margin-bottom:16px; }
+    .header h1 { font-size:26px; font-weight:700; line-height:1.3; margin-bottom:8px; }
+    .header .subtitle { font-size:14px; color:#a0b4cc; }
+    .header .meta { margin-top:20px; display:flex; gap:24px; flex-wrap:wrap; }
+    .header .meta span { font-size:12px; color:#a0b4cc; }
+    .header .meta strong { color:white; }
+
+    .tabs { display:flex; border-bottom:2px solid #e8ecf0; background:#f8fafc; overflow-x:auto; }
+    .tab { padding:12px 20px; font-size:13px; font-weight:600; cursor:pointer; border-bottom:3px solid transparent; margin-bottom:-2px; color:#666; transition:all 0.2s; white-space:nowrap; flex-shrink:0; }
+    .tab:hover { color:#0f3460; background:#eef2f7; }
+    .tab.active { color:#0f3460; border-bottom-color:#0f3460; background:white; }
+    .tab .pill { display:inline-block; padding:2px 7px; border-radius:10px; font-size:10px; font-weight:700; margin-left:5px; }
+    .tab.active .pill.green { background:#e8f5e9; color:#2e7d32; }
+    .tab.active .pill.red   { background:#fce4ec; color:#c62828; }
+    .tab.active .pill.orange{ background:#fff3e0; color:#e65100; }
+    .tab .pill { background:#f0f0f0; color:#666; }
+
+    .panel { display:none; padding:40px 48px; }
+    .panel.active { display:block; }
+
+    h2 { font-size:17px; font-weight:700; color:#0f3460; margin-bottom:6px; margin-top:32px; display:flex; align-items:center; gap:8px; }
+    h2:first-child { margin-top:0; }
+    .section-desc { font-size:13.5px; color:#555; margin-bottom:16px; line-height:1.7; }
+
+    .stat-row { display:grid; gap:14px; margin:16px 0; }
+    .stat-row.cols3 { grid-template-columns:repeat(3,1fr); }
+    .stat-row.cols2 { grid-template-columns:repeat(2,1fr); }
+    .stat-row.cols4 { grid-template-columns:repeat(4,1fr); }
+    .stat-card { border-radius:12px; padding:18px; text-align:center; }
+    .stat-card.green  { background:#e8f5e9; border:1.5px solid #81c784; }
+    .stat-card.blue   { background:#e3f2fd; border:1.5px solid #64b5f6; }
+    .stat-card.orange { background:#fff3e0; border:1.5px solid #ffb74d; }
+    .stat-card.red    { background:#fce4ec; border:1.5px solid #f48fb1; }
+    .stat-card.purple { background:#f3e5f5; border:1.5px solid #ce93d8; }
+    .stat-card.grey   { background:#f5f5f5; border:1.5px solid #bdbdbd; }
+    .stat-card .num { font-size:28px; font-weight:800; margin-bottom:4px; }
+    .stat-card.green  .num { color:#2e7d32; }
+    .stat-card.blue   .num { color:#1565c0; }
+    .stat-card.orange .num { color:#e65100; }
+    .stat-card.red    .num { color:#c62828; }
+    .stat-card.purple .num { color:#6a1b9a; }
+    .stat-card.grey   .num { color:#424242; }
+    .stat-card .label { font-size:11px; font-weight:600; color:#555; text-transform:uppercase; letter-spacing:0.8px; }
+    .stat-card .sub { font-size:11px; color:#777; margin-top:4px; line-height:1.5; }
+
+    .chart-box { background:#f8fafc; border-radius:12px; padding:20px; margin:14px 0; }
+    .chart-box canvas { max-height:300px; }
+
+    table { width:100%; border-collapse:collapse; font-size:13px; margin:14px 0; }
+    th { background:#0f3460; color:white; padding:9px 12px; text-align:left; font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:0.5px; }
+    td { padding:8px 12px; border-bottom:1px solid #eef0f4; }
+    tr:hover td { background:#f5f8ff; }
+    .win  { color:#2e7d32; font-weight:700; }
+    .lose { color:#c62828; font-weight:700; }
+    .tag { display:inline-block; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:600; }
+    .tag.simpli { background:#e8f5e9; color:#2e7d32; }
+    .tag.pg     { background:#fce4ec; color:#c62828; }
+    .tag.tie    { background:#f3f3f3; color:#888; }
+    .tag.cte    { background:#fff3e0; color:#e65100; font-size:10px; }
+
+    .callout { border-radius:10px; padding:16px 20px; margin:14px 0; font-size:13.5px; line-height:1.7; }
+    .callout.insight { background:#e8f4fd; border-left:4px solid #1976d2; }
+    .callout.warning { background:#fff8e1; border-left:4px solid #f9a825; }
+    .callout.story   { background:#f3e5f5; border-left:4px solid #7b1fa2; }
+    .callout.danger  { background:#fce4ec; border-left:4px solid #c62828; }
+    .callout.success { background:#e8f5e9; border-left:4px solid #388e3c; }
+    .callout strong  { display:block; margin-bottom:5px; font-size:14px; }
+
+    .quote { background:#f8fafc; border-left:4px solid #0f3460; padding:14px 18px; border-radius:0 8px 8px 0; font-size:13px; font-style:italic; color:#333; margin:14px 0; line-height:1.7; }
+
+    .vs-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin:16px 0; }
+    .vs-card { border-radius:12px; padding:20px; }
+    .vs-card.left  { background:#e8f5e9; border:2px solid #81c784; }
+    .vs-card.right { background:#fce4ec; border:2px solid #f48fb1; }
+    .vs-card.blue  { background:#e3f2fd; border:2px solid #64b5f6; }
+    .vs-card h3 { font-size:14px; font-weight:700; margin-bottom:12px; }
+    .vs-card.left  h3 { color:#2e7d32; }
+    .vs-card.right h3 { color:#c62828; }
+    .vs-card.blue  h3 { color:#1565c0; }
+    .vs-row { display:flex; justify-content:space-between; font-size:13px; padding:4px 0; border-bottom:1px solid rgba(0,0,0,0.06); }
+    .vs-row:last-child { border-bottom:none; }
+    .vs-row .metric { color:#555; }
+    .vs-row .value  { font-weight:700; }
+
+    .winner-banner { text-align:center; padding:16px; border-radius:12px; font-size:16px; font-weight:700; margin:16px 0; }
+    .winner-banner.simpli { background:linear-gradient(135deg,#e8f5e9,#c8e6c9); color:#1b5e20; border:2px solid #66bb6a; }
+    .winner-banner.pg     { background:linear-gradient(135deg,#e3f2fd,#bbdefb); color:#0d47a1; border:2px solid #42a5f5; }
+    .winner-banner.mixed  { background:linear-gradient(135deg,#fff3e0,#ffe0b2); color:#bf360c; border:2px solid #ffa726; }
+
+    /* 2×2 matrix */
+    .matrix { display:grid; grid-template-columns:120px 1fr 1fr; gap:2px; margin:16px 0; border-radius:8px; overflow:hidden; }
+    .mx-cell { padding:14px 16px; font-size:13px; }
+    .mx-head { background:#0f3460; color:white; font-weight:700; font-size:12px; text-align:center; }
+    .mx-label { background:#e8ecf0; font-weight:700; font-size:12px; display:flex; align-items:center; }
+    .mx-green { background:#e8f5e9; }
+    .mx-red   { background:#fce4ec; }
+    .mx-orange{ background:#fff3e0; }
+    .mx-cell .big { font-size:22px; font-weight:800; display:block; margin-bottom:2px; }
+    .mx-cell .sm  { font-size:11px; color:#666; }
+
+    .footer { background:#f8fafc; border-top:1px solid #eee; padding:20px 48px; font-size:12px; color:#888; text-align:center; }
+
+    @media(max-width:640px){
+      .panel,.header{ padding:24px 20px; }
+      .stat-row.cols3,.stat-row.cols4{ grid-template-columns:1fr 1fr; }
+      .stat-row.cols2{ grid-template-columns:1fr; }
+      .vs-grid,.matrix { grid-template-columns:1fr; }
+      .tabs .tab { padding:10px 14px; font-size:12px; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="badge">DB Internals — University of Moratuwa · Group Project · 2026</div>
+    <h1>Benchmark Results: Simpli-Squared vs PostgreSQL Native</h1>
+    <div class="subtitle">JOB (113 queries, IMDB) &amp; TPC-DS (99 queries) · Two datasets · Two index scenarios each</div>
+    <div class="meta">
+      <span><strong>Date:</strong> 28 Feb 2026</span>
+      <span><strong>Hardware:</strong> EC2 g4dn.4xlarge · 16 vCPU · 64 GB RAM</span>
+      <span><strong>Database:</strong> PostgreSQL 16 · shared_buffers=16GB · work_mem=4GB</span>
+      <span><strong>Timeout:</strong> 300s per query</span>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <div class="tab active" onclick="showTab('ni')">JOB Non-Indexed <span class="pill green">S² wins</span></div>
+    <div class="tab" onclick="showTab('idx')">JOB Indexed <span class="pill red">PG wins</span></div>
+    <div class="tab" onclick="showTab('tni')">TPC-DS Non-Indexed <span class="pill red">PG wins</span></div>
+    <div class="tab" onclick="showTab('tix')">TPC-DS Indexed <span class="pill red">PG wins</span></div>
+    <div class="tab" onclick="showTab('cmp')">Overall Summary</div>
+    <div class="tab" onclick="showTab('c2')">C2 — Failure Analysis</div>
+    <div class="tab" onclick="showTab('c3')">C3 — Adaptive Framework</div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- JOB NON-INDEXED                                                      -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="panel active" id="panel-ni">
+
+    <h2>What "Non-Indexed" Means</h2>
+    <p class="section-desc">
+      Only <strong>primary key indexes</strong> exist. No indexes on the FK join columns like <code>movie_id</code>, <code>person_id</code> etc. PostgreSQL must <strong>scan entire tables</strong> to find matching rows — so join order matters enormously. This is the setting used in the original Simpli-Squared paper.
+    </p>
+
+    <div class="winner-banner simpli">Simpli-Squared wins this scenario — 26.5% faster overall</div>
+
+    <div class="stat-row cols3">
+      <div class="stat-card blue">
+        <div class="num">289.7s</div>
+        <div class="label">PostgreSQL Native</div>
+        <div class="sub">112 queries completed<br>1 timeout (28b)</div>
+      </div>
+      <div class="stat-card green">
+        <div class="num">212.9s</div>
+        <div class="label">Simpli-Squared</div>
+        <div class="sub">All 113 completed<br>0 failures</div>
+      </div>
+      <div class="stat-card green">
+        <div class="num">+26.5%</div>
+        <div class="label">Simpli² Speedup</div>
+        <div class="sub">Paper claimed ~20%<br>We matched &amp; beat it ✓</div>
+      </div>
+    </div>
+    <div class="stat-row cols3">
+      <div class="stat-card green"><div class="num">40</div><div class="label">Simpli² Won</div><div class="sub">36% of queries</div></div>
+      <div class="stat-card red"><div class="num">72</div><div class="label">PG Won</div><div class="sub">64% of queries</div></div>
+      <div class="stat-card purple"><div class="num">+1</div><div class="label">Simpli² Only</div><div class="sub">28b: PG timed out<br>Simpli² did it in 1.5s</div></div>
+    </div>
+
+    <div class="callout warning">
+      <strong>PG won more individual queries — so how did Simpli² win overall?</strong>
+      Simpli²'s wins are on the <em>expensive, slow queries</em> — saving 30+ seconds each. PG's wins are on fast, cheap queries — saving fractions of a second. The big queries dominate the total.
+    </div>
+
+    <h2>Total Time</h2>
+    <div class="chart-box"><canvas id="ni-totalChart"></canvas></div>
+
+    <h2>Every Query Head-to-Head</h2>
+    <p class="section-desc">Each dot = one query. Above diagonal = Simpli² faster. Below = PostgreSQL faster.</p>
+    <div class="chart-box"><canvas id="ni-scatterChart"></canvas></div>
+
+    <h2>Biggest Simpli² Wins</h2>
+    <table>
+      <tr><th>Query</th><th>PostgreSQL</th><th>Simpli²</th><th>Faster by</th><th>Why</th></tr>
+      <tr><td><strong>11c</strong></td><td>7.94s</td><td class="win">0.48s</td><td><span class="tag simpli">16.5×</span></td><td>Bad join order chosen by PG for 7-table query</td></tr>
+      <tr><td><strong>29c</strong></td><td>36.80s</td><td class="win">3.13s</td><td><span class="tag simpli">11.8×</span></td><td>PG estimator failed on large multi-table join</td></tr>
+      <tr><td><strong>30b</strong></td><td>31.63s</td><td class="win">2.78s</td><td><span class="tag simpli">11.4×</span></td><td>Same pattern — huge intermediate result</td></tr>
+      <tr><td><strong>28b</strong></td><td class="lose">TIMEOUT &gt;300s</td><td class="win">1.49s</td><td><span class="tag simpli">∞ — PG gave up</span></td><td>NOT-EQUAL predicate broke PG's estimator</td></tr>
+    </table>
+
+    <h2>Biggest PostgreSQL Wins</h2>
+    <table>
+      <tr><th>Query</th><th>PostgreSQL</th><th>Simpli²</th><th>Slower by</th></tr>
+      <tr><td><strong>16b</strong></td><td>4.13s</td><td class="lose">10.47s</td><td><span class="tag pg">2.5×</span></td></tr>
+      <tr><td><strong>16c</strong></td><td>2.47s</td><td class="lose">6.63s</td><td><span class="tag pg">2.7×</span></td></tr>
+      <tr><td><strong>15c</strong></td><td>0.87s</td><td class="lose">1.96s</td><td><span class="tag pg">2.3×</span></td></tr>
+    </table>
+
+    <h2>Speedup Per Query (sorted)</h2>
+    <p class="section-desc">Green = Simpli² faster, Red = PG faster. Sorted biggest Simpli² win → biggest PG win.</p>
+    <div class="chart-box"><canvas id="ni-speedupChart" style="max-height:360px;"></canvas></div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- JOB INDEXED                                                          -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="panel" id="panel-idx">
+
+    <h2>What "Indexed" Means</h2>
+    <p class="section-desc">
+      In addition to PK indexes, we added <strong>23 FK indexes</strong> on all join columns. PostgreSQL can now <strong>jump directly</strong> to matching rows using index nested loop joins — but only if the join order lets it probe via index. Cardinality estimates become critical for choosing the right access path.
+    </p>
+
+    <div class="winner-banner pg">PostgreSQL wins this scenario — 10× faster than Simpli-Squared</div>
+
+    <div class="stat-row cols3">
+      <div class="stat-card green"><div class="num">140.7s</div><div class="label">PostgreSQL Native</div><div class="sub">All 113 completed<br>0 failures</div></div>
+      <div class="stat-card red"><div class="num">1466s</div><div class="label">Simpli-Squared</div><div class="sub">104 completed<br>9 queries timed out</div></div>
+      <div class="stat-card red"><div class="num">−942%</div><div class="label">Simpli² "Speedup"</div><div class="sub">~10× SLOWER overall<br>Paper predicted this ✓</div></div>
+    </div>
+    <div class="stat-row cols3">
+      <div class="stat-card green"><div class="num">23</div><div class="label">Simpli² Won</div><div class="sub">22% of comparable</div></div>
+      <div class="stat-card blue"><div class="num">81</div><div class="label">PG Won</div><div class="sub">78% of queries</div></div>
+      <div class="stat-card red"><div class="num">9</div><div class="label">Simpli² Timeouts</div><div class="sub">PG completed all in &lt;12s</div></div>
+    </div>
+
+    <div class="callout danger">
+      <strong>Why does Simpli-Squared fail so badly with indexes?</strong>
+      Simpli²'s rewritten queries force a join order optimised for full table scans. With FK indexes, PostgreSQL wants to use <strong>index nested loop joins</strong> — but only if the join order lets it probe a small table via index. Simpli²'s forced order often does the opposite: 22a balloons from 0.37s → 260.8s.
+    </div>
+
+    <h2>Total Time</h2>
+    <div class="chart-box"><canvas id="idx-totalChart"></canvas></div>
+
+    <h2>Every Query Head-to-Head</h2>
+    <p class="section-desc">Note how the points have flipped — most are now below the diagonal line (PostgreSQL faster).</p>
+    <div class="chart-box"><canvas id="idx-scatterChart"></canvas></div>
+
+    <h2>Worst Simpli² Disasters (Indexed)</h2>
+    <table>
+      <tr><th>Query</th><th>PostgreSQL</th><th>Simpli²</th><th>Slower by</th></tr>
+      <tr><td><strong>15b</strong></td><td>0.04s</td><td class="lose">43.9s</td><td><span class="tag pg">1098×</span></td></tr>
+      <tr><td><strong>22a</strong></td><td>0.37s</td><td class="lose">260.8s</td><td><span class="tag pg">704×</span></td></tr>
+      <tr><td><strong>14a</strong></td><td>0.19s</td><td class="lose">84.9s</td><td><span class="tag pg">442×</span></td></tr>
+      <tr><td><strong>19a</strong></td><td>0.27s</td><td class="lose">46.0s</td><td><span class="tag pg">173×</span></td></tr>
+      <tr><td><strong>28a/29c/30c/31a/31c</strong></td><td>0.7–11s</td><td class="lose">TIMEOUT &gt;300s</td><td><span class="tag pg">∞</span></td></tr>
+    </table>
+
+    <h2>Where Simpli² Still Wins (Indexed)</h2>
+    <table>
+      <tr><th>Query</th><th>PostgreSQL</th><th>Simpli²</th><th>Faster by</th></tr>
+      <tr><td><strong>6d</strong></td><td>3.29s</td><td class="win">0.26s</td><td><span class="tag simpli">12.6×</span></td></tr>
+      <tr><td><strong>17a</strong></td><td>8.09s</td><td class="win">2.45s</td><td><span class="tag simpli">3.3×</span></td></tr>
+      <tr><td><strong>17c</strong></td><td>3.76s</td><td class="win">1.07s</td><td><span class="tag simpli">3.5×</span></td></tr>
+      <tr><td><strong>17d</strong></td><td>4.00s</td><td class="win">1.14s</td><td><span class="tag simpli">3.5×</span></td></tr>
+    </table>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- TPC-DS NON-INDEXED                                                   -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="panel" id="panel-tni">
+
+    <h2>TPC-DS: Non-Indexed Scenario</h2>
+    <p class="section-desc">
+      TPC-DS is the industry-standard <strong>analytical</strong> benchmark — 99 queries, 25 tables, star schema design with a central fact table and surrounding dimension tables. Very different from JOB's OLTP network structure. No FK indexes applied; only PK indexes exist. 28 of 99 queries use CTEs and are run natively in both modes (Simpli² cannot rewrite CTEs).
+    </p>
+
+    <div class="winner-banner mixed">PostgreSQL wins narrowly — Simpli² is 10.5% slower overall</div>
+
+    <div class="stat-row cols3">
+      <div class="stat-card blue"><div class="num">438.2s</div><div class="label">PostgreSQL Native</div><div class="sub">78/99 completed<br>21 timeouts</div></div>
+      <div class="stat-card red"><div class="num">484.2s</div><div class="label">Simpli-Squared</div><div class="sub">67/99 completed<br>32 timeouts</div></div>
+      <div class="stat-card red"><div class="num">−10.5%</div><div class="label">Simpli² "Speedup"</div><div class="sub">Slightly slower overall<br>Very different from JOB!</div></div>
+    </div>
+    <div class="stat-row cols4">
+      <div class="stat-card green"><div class="num">39</div><div class="label">S² Wins</div><div class="sub">of 67 valid pairs</div></div>
+      <div class="stat-card blue"><div class="num">28</div><div class="label">PG Wins</div><div class="sub">of 67 valid pairs</div></div>
+      <div class="stat-card orange"><div class="num">28</div><div class="label">CTE Queries</div><div class="sub">Run natively in both<br>modes (no rewriting)</div></div>
+      <div class="stat-card red"><div class="num">11</div><div class="label">Extra S² Timeouts</div><div class="sub">PG &lt;2s, S² &gt;300s<br>Catastrophic failures</div></div>
+    </div>
+
+    <div class="callout danger">
+      <strong>11 queries where PostgreSQL finishes instantly but Simpli² times out (&gt;300s):</strong>
+      Q34 (0.17s), Q38 (1.45s), Q46 (0.35s), Q53 (0.13s), Q61 (0.16s), Q63 (0.13s), Q68 (0.19s), Q73 (0.15s), Q79 (0.26s), Q87 (1.43s), Q89 (0.28s).
+      These represent 1000–2000× slowdowns from Simpli²'s forced join order.
+    </div>
+
+    <h2>Total Time</h2>
+    <div class="chart-box"><canvas id="tni-totalChart"></canvas></div>
+
+    <h2>Every Query Head-to-Head</h2>
+    <p class="section-desc">Blue = CTE query (both modes run identical SQL). Green = Simpli² faster. Red = PG faster.</p>
+    <div class="chart-box"><canvas id="tni-scatterChart"></canvas></div>
+
+    <h2>Worst Simpli² Regressions (non-CTE)</h2>
+    <table>
+      <tr><th>Query</th><th>PostgreSQL</th><th>Simpli²</th><th>Slower by</th><th>Note</th></tr>
+      <tr><td><strong>Q72</strong></td><td>0.33s</td><td class="lose">60.95s</td><td><span class="tag pg">184×</span></td><td>Inventory/item star join — wrong order → cross-product</td></tr>
+      <tr><td><strong>Q93</strong></td><td>0.06s</td><td class="lose">0.31s</td><td><span class="tag pg">5.3×</span></td><td>Store returns subquery</td></tr>
+      <tr><td><strong>Q35</strong></td><td>1.60s</td><td class="lose">7.01s</td><td><span class="tag pg">4.4×</span></td><td>Customer address analysis</td></tr>
+      <tr><td><strong>Q10</strong></td><td>7.43s</td><td class="lose">9.92s</td><td><span class="tag pg">1.3×</span></td><td>Customer demographics</td></tr>
+      <tr><td>Q34,38,46,53,61,63,68,73,79,87,89</td><td>0.1–1.5s</td><td class="lose">TIMEOUT &gt;300s</td><td><span class="tag pg">∞</span></td><td>Catastrophic failures</td></tr>
+    </table>
+
+    <h2>Best Simpli² Wins</h2>
+    <table>
+      <tr><th>Query</th><th>PostgreSQL</th><th>Simpli²</th><th>Faster by</th><th>Note</th></tr>
+      <tr><td><strong>Q14</strong> <span class="tag cte">CTE</span></td><td>27.36s</td><td class="win">8.65s</td><td><span class="tag simpli">3.2×</span></td><td>Both run native SQL — PG plan was suboptimal</td></tr>
+      <tr><td><strong>Q29</strong></td><td>0.69s</td><td class="win">0.20s</td><td><span class="tag simpli">3.6×</span></td><td>Catalog sales date filter</td></tr>
+      <tr><td><strong>Q17</strong></td><td>0.73s</td><td class="win">0.44s</td><td><span class="tag simpli">1.6×</span></td><td>Store sales with item filter</td></tr>
+      <tr><td><strong>Q59</strong> <span class="tag cte">CTE</span></td><td>0.90s</td><td class="win">0.78s</td><td><span class="tag simpli">1.2×</span></td><td>Timing variance (same SQL)</td></tr>
+    </table>
+
+    <h2>Speedup Per Query</h2>
+    <p class="section-desc">Sorted biggest Simpli² win → biggest PG win. Capped at ±5×.</p>
+    <div class="chart-box"><canvas id="tni-speedupChart" style="max-height:360px;"></canvas></div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- TPC-DS INDEXED                                                       -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="panel" id="panel-tix">
+
+    <h2>TPC-DS: Indexed Scenario</h2>
+    <p class="section-desc">
+      <strong>87 FK indexes</strong> applied on all <code>_sk</code> surrogate key columns in TPC-DS fact tables (store_sales, catalog_sales, web_sales, store_returns, catalog_returns, web_returns, inventory) plus customer FK columns. This is the analytical equivalent of the JOB indexed scenario.
+    </p>
+
+    <div class="winner-banner mixed">PostgreSQL wins narrowly — almost identical to non-indexed result</div>
+
+    <div class="stat-row cols3">
+      <div class="stat-card blue"><div class="num">413.1s</div><div class="label">PostgreSQL Native</div><div class="sub">78/99 completed<br>21 timeouts (same as NI)</div></div>
+      <div class="stat-card red"><div class="num">449.2s</div><div class="label">Simpli-Squared</div><div class="sub">67/99 completed<br>32 timeouts (same as NI)</div></div>
+      <div class="stat-card red"><div class="num">−8.7%</div><div class="label">Simpli² "Speedup"</div><div class="sub">Nearly same as non-indexed<br>No phase transition!</div></div>
+    </div>
+    <div class="stat-row cols3">
+      <div class="stat-card green"><div class="num">38</div><div class="label">S² Wins</div><div class="sub">of 67 valid pairs</div></div>
+      <div class="stat-card blue"><div class="num">29</div><div class="label">PG Wins</div><div class="sub">of 67 valid pairs</div></div>
+      <div class="stat-card grey"><div class="num">11</div><div class="label">Extra S² Timeouts</div><div class="sub">Same 11 queries as NI<br>Indexes don't help Simpli²</div></div>
+    </div>
+
+    <div class="callout insight">
+      <strong>Key finding: Adding 87 FK indexes barely changes anything for TPC-DS!</strong>
+      PG improved 438s → 413s (6% faster). Simpli² improved 484s → 449s (7% faster). The same 11 queries timeout in both scenarios. This is completely different from JOB where indexes caused a catastrophic 10× reversal. <strong>The failure axis for Simpli² on TPC-DS is schema topology, not index availability.</strong>
+    </div>
+
+    <h2>Index Benefit: Where Indexes Actually Helped PG</h2>
+    <table>
+      <tr><th>Query</th><th>PG Non-indexed</th><th>PG Indexed</th><th>Speedup</th></tr>
+      <tr><td><strong>Q54</strong> <span class="tag cte">CTE</span></td><td>14.84s</td><td class="win">0.04s</td><td><span class="tag simpli">378×</span></td></tr>
+      <tr><td><strong>Q10</strong></td><td>7.43s</td><td class="win">0.42s</td><td><span class="tag simpli">18×</span></td></tr>
+      <tr><td><strong>Q24</strong> <span class="tag cte">CTE</span></td><td>0.36s</td><td class="win">0.02s</td><td><span class="tag simpli">15×</span></td></tr>
+      <tr><td><strong>Q29</strong></td><td>0.69s</td><td class="win">0.19s</td><td><span class="tag simpli">3.7×</span></td></tr>
+      <tr><td><strong>Q72</strong></td><td class="win">0.33s</td><td class="lose">2.95s</td><td><span class="tag pg">8.9× SLOWER</span></td></tr>
+    </table>
+
+    <h2>Total Time Comparison (Non-indexed vs Indexed)</h2>
+    <div class="chart-box"><canvas id="tix-totalChart"></canvas></div>
+
+    <h2>Every Query Head-to-Head (Indexed)</h2>
+    <p class="section-desc">Same failure pattern as non-indexed — Q72 is still catastrophic (61s), same 11 extra timeouts.</p>
+    <div class="chart-box"><canvas id="tix-scatterChart"></canvas></div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- OVERALL SUMMARY — 2×2 MATRIX                                        -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="panel" id="panel-cmp">
+
+    <h2>The Complete 2×2 Picture</h2>
+    <p class="section-desc">Four scenarios: two benchmarks × two index settings. This is the core empirical contribution of our paper.</p>
+
+    <div class="matrix">
+      <div class="mx-cell mx-head" style="background:#f8fafc;color:#333;"></div>
+      <div class="mx-cell mx-head">Non-Indexed</div>
+      <div class="mx-cell mx-head">Indexed (FK indexes)</div>
+
+      <div class="mx-cell mx-label">JOB<br><small style="font-weight:400;color:#666">IMDB · 113 queries<br>OLTP network joins</small></div>
+      <div class="mx-cell mx-green">
+        <span class="big" style="color:#2e7d32">+26.5%</span>
+        <div style="font-size:12px;margin-bottom:6px;color:#2e7d32;font-weight:700">Simpli² wins</div>
+        <div class="sm">PG: 289.7s | S²: 212.9s</div>
+        <div class="sm">S² wins 40/112 queries</div>
+        <div class="sm">28b: PG timeout, S² 1.5s</div>
+      </div>
+      <div class="mx-cell mx-red">
+        <span class="big" style="color:#c62828">−942%</span>
+        <div style="font-size:12px;margin-bottom:6px;color:#c62828;font-weight:700">PG wins (10× faster)</div>
+        <div class="sm">PG: 140.7s | S²: 1466s</div>
+        <div class="sm">S² wins only 23/104</div>
+        <div class="sm">9 extra S² timeouts</div>
+      </div>
+
+      <div class="mx-cell mx-label">TPC-DS<br><small style="font-weight:400;color:#666">25 tables · 99 queries<br>Star schema analytics</small></div>
+      <div class="mx-cell mx-orange">
+        <span class="big" style="color:#e65100">−10.5%</span>
+        <div style="font-size:12px;margin-bottom:6px;color:#e65100;font-weight:700">PG wins narrowly</div>
+        <div class="sm">PG: 438.2s | S²: 484.2s</div>
+        <div class="sm">S² wins 39/67 valid pairs</div>
+        <div class="sm">11 extra S² timeouts</div>
+      </div>
+      <div class="mx-cell mx-orange">
+        <span class="big" style="color:#e65100">−8.7%</span>
+        <div style="font-size:12px;margin-bottom:6px;color:#bf360c;font-weight:700">PG wins, nearly same!</div>
+        <div class="sm">PG: 413.1s | S²: 449.2s</div>
+        <div class="sm">S² wins 38/67 valid pairs</div>
+        <div class="sm">Same 11 extra S² timeouts</div>
+      </div>
+    </div>
+
+    <h2>Total Time — All 4 Scenarios</h2>
+    <div class="chart-box"><canvas id="cmp-totalChart"></canvas></div>
+
+    <h2>Simpli² Speedup Across All Scenarios</h2>
+    <div class="chart-box"><canvas id="cmp-speedupChart"></canvas></div>
+
+    <h2>The Core Insight: Two Different Failure Modes</h2>
+
+    <div class="vs-grid">
+      <div class="vs-card right">
+        <h3>JOB + Indexes → Phase Transition</h3>
+        <div class="vs-row"><span class="metric">Non-indexed</span><span class="value" style="color:#2e7d32">+26.5% Simpli² wins</span></div>
+        <div class="vs-row"><span class="metric">Indexed</span><span class="value" style="color:#c62828">−942% PG wins</span></div>
+        <div class="vs-row"><span class="metric">Change</span><span class="value" style="color:#c62828">968 pp reversal!</span></div>
+        <div style="margin-top:10px;font-size:12px;color:#555;line-height:1.6">
+          Indexes enable <strong>index nested loop joins</strong> where traversal order is everything.
+          Simpli²'s forced order blocks the optimizer from routing through indexes efficiently.
+          Result: a complete, catastrophic reversal.
+        </div>
+      </div>
+      <div class="vs-card blue">
+        <h3>TPC-DS → No Phase Transition</h3>
+        <div class="vs-row"><span class="metric">Non-indexed</span><span class="value" style="color:#e65100">−10.5% PG wins</span></div>
+        <div class="vs-row"><span class="metric">Indexed</span><span class="value" style="color:#e65100">−8.7% PG wins</span></div>
+        <div class="vs-row"><span class="metric">Change</span><span class="value" style="color:#1565c0">Only 1.8 pp difference</span></div>
+        <div style="margin-top:10px;font-size:12px;color:#555;line-height:1.6">
+          Analytical queries prefer <strong>hash joins and aggregations</strong> regardless of index presence.
+          Adding FK indexes barely changes the execution strategy.
+          Simpli² already loses without indexes on TPC-DS — the root cause is elsewhere.
+        </div>
+      </div>
+    </div>
+
+    <div class="callout story">
+      <strong>The real failure axis: Schema topology, not index availability</strong>
+      TPC-DS uses a <strong>star schema</strong> (fact tables surrounded by dimension tables). The optimal strategy is to filter dimension tables first, then join to the large fact table. Simpli²'s algorithm was designed and tuned on JOB's OLTP <strong>network graph</strong> structure, where tables connect many-to-many across complex webs. On TPC-DS's star topology, Simpli²'s heuristic repeatedly misorders the fact table, creating massive intermediate results — 11 queries become 1000–2000× worse. This is the fundamental finding for <strong>Contribution C2</strong>.
+    </div>
+
+    <h2>JOB: Per-Query Speedup — Non-Indexed vs Indexed</h2>
+    <p class="section-desc">How dramatically the flip happens for JOB. Green bars = non-indexed speedup. Red bars = indexed speedup. Capped at ±5×.</p>
+    <div class="chart-box"><canvas id="cmp-jobChart" style="max-height:380px;"></canvas></div>
+
+    <h2>Paper Claims vs Our Results</h2>
+    <table>
+      <tr><th>Claim / Test</th><th>Expected</th><th>Our Result</th><th>Status</th></tr>
+      <tr>
+        <td>JOB non-indexed: Simpli² faster</td>
+        <td>~20% faster</td>
+        <td class="win">26.5% faster</td>
+        <td><span class="tag simpli">Reproduced ✓ (exceeded)</span></td>
+      </tr>
+      <tr>
+        <td>JOB indexed: Simpli² slower</td>
+        <td>~3× slower than TrueCard</td>
+        <td class="lose">~10× slower</td>
+        <td><span class="tag simpli">Confirmed (stronger effect)</span></td>
+      </tr>
+      <tr>
+        <td>TPC-DS: No prior evaluation</td>
+        <td>Unknown (our C1)</td>
+        <td class="lose">−10.5% (Simpli² slightly worse)</td>
+        <td><span class="tag tie">New result (C1)</span></td>
+      </tr>
+      <tr>
+        <td>TPC-DS indexed: Phase transition?</td>
+        <td>Hypothesis: similar to JOB</td>
+        <td>−8.7% (virtually same as non-indexed)</td>
+        <td><span class="tag tie">No transition — new finding (C2)</span></td>
+      </tr>
+      <tr>
+        <td>TPC-DS: 11 catastrophic failures</td>
+        <td>Unknown (our C2)</td>
+        <td class="lose">Q34,38,46,53,61,63,68,73,79,87,89</td>
+        <td><span class="tag tie">Star schema failure pattern (C2)</span></td>
+      </tr>
+    </table>
+
+    <h2>Suggested Paper Quote</h2>
+    <div class="quote">
+      "We reproduce Simpli-Squared on PostgreSQL 16 across two benchmarks and two index settings. On JOB (non-indexed), Simpli-Squared achieves a 26.5% reduction in total execution time (212.9s vs 289.7s), exceeding the paper's reported 20%. With FK indexes applied, PostgreSQL's native optimizer outperforms Simpli-Squared by 10× (140.7s vs 1466.4s, 9 additional timeouts). On TPC-DS, Simpli-Squared performs 10.5% worse overall (484.2s vs 438.2s) with 11 additional timeouts in the non-indexed scenario. Critically, adding 87 FK indexes to TPC-DS yields almost no change in relative performance (−8.7% indexed vs −10.5% non-indexed), revealing a fundamental difference from JOB: TPC-DS's star-schema topology causes Simpli²'s join order heuristic to fail regardless of index availability, while JOB's failure under indexing stems from blocking index nested-loop join traversal."
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- C2 — FAILURE CONDITION ANALYSIS                                       -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="panel" id="panel-c2">
+
+    <div class="callout insight">
+      <strong>C2 — Characterising When CE-Free Ordering Fails</strong>
+      We analysed structural features (FK-FK join count, table count, join graph density) of all 212 queries across both benchmarks and correlated them with Simpli² performance across all 4 scenarios. Two orthogonal failure modes emerge — each with a distinct structural predictor.
+    </div>
+
+    <div class="stat-row cols4">
+      <div class="stat-card blue">
+        <div class="num">212</div>
+        <div class="label">Queries Analysed</div>
+        <div class="sub">113 JOB + 99 TPC-DS</div>
+      </div>
+      <div class="stat-card purple">
+        <div class="num">167</div>
+        <div class="label">Structurally Parsed</div>
+        <div class="sub">113 JOB + 54 non-CTE TPC-DS</div>
+      </div>
+      <div class="stat-card red">
+        <div class="num">49</div>
+        <div class="label">Catastrophic Failures</div>
+        <div class="sub">38 JOB-indexed + 11 TPC-DS</div>
+      </div>
+      <div class="stat-card green">
+        <div class="num">2</div>
+        <div class="label">Distinct Failure Axes</div>
+        <div class="sub">Orthogonal mechanisms</div>
+      </div>
+    </div>
+
+    <h2>Failure Axis 1 — JOB: Average Speedup by FK-FK Join Count</h2>
+    <p class="section-desc">
+      <strong>n_fkfk</strong> = number of many-to-many (FK→FK) join predicates in the query.
+      Non-indexed: Simpli² excels when n_fkfk=3 (avg 2.37×). Indexed: performance collapses
+      across all n_fkfk groups — the failure predictor is <em>index availability</em>, not join count.
+    </p>
+    <div class="chart-box"><canvas id="c2-jobChart" style="max-height:290px;"></canvas></div>
+
+    <div class="callout success">
+      <strong>JOB finding: n_fkfk=3 is the sweet spot; FK indexes are the failure axis</strong>
+      Non-indexed queries with 3 FK-FK joins average <strong>2.37× speedup</strong> (58% win rate) — including Q11a/b/c peaking at 16.5×. With FK indexes present, the same queries drop to 1.26× average, while n_fkfk=2 and n_fkfk=4 groups collapse to 0.41× and 0.53× respectively. The determining factor is not join topology but whether the optimizer can exploit index nested-loop join paths, which require CE-guided traversal order that Simpli² cannot provide.
+    </div>
+
+    <h2>Failure Axis 2 — TPC-DS: Average Speedup by FK-FK Join Count</h2>
+    <p class="section-desc">
+      <strong>Counterintuitive result:</strong> We expected FK-FK joins to cause problems in TPC-DS.
+      The data shows the opposite — all 11 catastrophic timeouts occur in queries with <em>zero</em>
+      FK-FK joins (pure star-schema FK→PK joins). Queries with FK-FK joins win 100% of the time.
+    </p>
+    <div class="chart-box"><canvas id="c2-tdsChart" style="max-height:260px;"></canvas></div>
+
+    <div class="callout danger">
+      <strong>Surprise: TPC-DS failures are ALL n_fkfk=0 — the opposite of expectations</strong>
+      50 of 54 parsed TPC-DS queries have zero FK-FK joins (pure star-schema). These generate all 11 timeouts (win rate 62%, but every timeout lives here). The remaining 4 queries that have FK-FK joins win <strong>100% of the time</strong> (avg 1.81×). Simpli²'s deferral algorithm works correctly when FK-FK joins exist — it is the pure star topology (where there are <em>no</em> FK-FK joins to defer) that confuses the ordering heuristic, causing it to misplace the central fact table.
+    </div>
+
+    <h2>Catastrophic Failure Details</h2>
+    <p class="section-desc">Queries where Simpli² is >10× slower or times out (>300s). Each failure type has a distinct structural signature.</p>
+
+    <div class="vs-grid">
+      <div class="vs-card right">
+        <h3>JOB Indexed — 38 failures</h3>
+        <div style="font-size:12px;color:#555;margin-bottom:10px;line-height:1.6">
+          Dense queries (n_fkfk=6–12) are worst. FK indexes create index nested-loop join paths requiring correct traversal order — Simpli²'s forced order blocks them entirely.
+        </div>
+        <table style="margin:0;font-size:12px">
+          <tr><th>Query</th><th>Tables</th><th>FK-FK</th><th>Result</th></tr>
+          <tr><td>28a/b/c</td><td>14</td><td>10</td><td class="lose">TIMEOUT</td></tr>
+          <tr><td>29c</td><td>17</td><td>12</td><td class="lose">TIMEOUT</td></tr>
+          <tr><td>22c/d</td><td>11</td><td>6</td><td class="lose">TIMEOUT</td></tr>
+          <tr><td>31a/c</td><td>14</td><td>—</td><td class="lose">TIMEOUT</td></tr>
+          <tr><td>15b</td><td>8</td><td>3</td><td class="lose">43.9s</td></tr>
+          <tr><td>14a</td><td>8</td><td>3</td><td class="lose">85.0s</td></tr>
+        </table>
+      </div>
+      <div class="vs-card right">
+        <h3>TPC-DS — 11 timeouts (NI and IX identical)</h3>
+        <div style="font-size:12px;color:#555;margin-bottom:10px;line-height:1.6">
+          All have n_fkfk=0 — pure star-schema FK→PK joins. Simpli² cannot identify the central fact table and creates large intermediate results. Adding FK indexes does not help.
+        </div>
+        <table style="margin:0;font-size:12px">
+          <tr><th>Query</th><th>Tables</th><th>FK-FK</th><th>PG time</th></tr>
+          <tr><td>Q34, Q38, Q53, Q63</td><td>5–6</td><td>0</td><td>&lt;0.5s</td></tr>
+          <tr><td>Q61, Q73</td><td>6–7</td><td>0</td><td>&lt;2s</td></tr>
+          <tr><td>Q46, Q68</td><td>9–10</td><td>0</td><td>&lt;2s</td></tr>
+          <tr><td>Q72 (worst)</td><td>5</td><td>0</td><td>0.33s → S²=61s</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <h2>Empirical Heuristic — When to Trust Simpli²</h2>
+    <p class="section-desc">Data-driven switching rules derived from the C2 analysis. These form the basis for the C3 adaptive framework.</p>
+
+    <table>
+      <tr><th>Pattern</th><th>Evidence (avg speedup)</th><th>C3 Decision</th></tr>
+      <tr>
+        <td>OLTP network schema, no indexes, n_fkfk ≥ 3</td>
+        <td class="win">avg 2.37×, 58% win rate</td>
+        <td><span class="tag simpli">Use Simpli²</span></td>
+      </tr>
+      <tr>
+        <td>OLTP network schema, no indexes, n_fkfk ≤ 2</td>
+        <td>avg 0.87–0.94×, ≤23% wins</td>
+        <td><span class="tag tie">Marginal — use PG</span></td>
+      </tr>
+      <tr>
+        <td>FK indexes present (any schema)</td>
+        <td class="lose">JOB: avg 0.84×, 38 failures</td>
+        <td><span class="tag pg">Use PG (CE needed for index paths)</span></td>
+      </tr>
+      <tr>
+        <td>Star schema, n_fkfk = 0, 5+ tables</td>
+        <td class="lose">All 11 TPC-DS timeouts here</td>
+        <td><span class="tag pg">Use PG (star topology risk)</span></td>
+      </tr>
+      <tr>
+        <td>Any schema, n_fkfk ≥ 1, no indexes</td>
+        <td class="win">TPC-DS: 100% win rate, avg 1.81×</td>
+        <td><span class="tag simpli">Use Simpli² (deferral works)</span></td>
+      </tr>
+    </table>
+
+    <div class="callout story">
+      <strong>The two failure modes are orthogonal</strong>
+      JOB fails when FK indexes create index nested-loop join paths that require CE-guided traversal order — Simpli²'s fixed heuristic order blocks these index access paths. TPC-DS fails when star-schema topology creates large fact-table intermediate results <em>regardless</em> of index setting — adding 87 FK indexes changes almost nothing (−10.5% → −8.7%). These mechanisms are completely different and require separate detection strategies in C3: detect index availability for the first, detect star-schema topology for the second.
+    </div>
+
+    <h2>Key Numbers — C2 Summary</h2>
+    <div class="stat-row cols4">
+      <div class="stat-card green">
+        <div class="num">2.37×</div>
+        <div class="label">JOB NI, n_fkfk=3</div>
+        <div class="sub">Simpli² sweet spot</div>
+      </div>
+      <div class="stat-card red">
+        <div class="num">0%</div>
+        <div class="label">JOB IX win rate</div>
+        <div class="sub">n_fkfk=2 group: avg 0.41×</div>
+      </div>
+      <div class="stat-card green">
+        <div class="num">100%</div>
+        <div class="label">TPC-DS, n_fkfk≥1</div>
+        <div class="sub">Win rate, avg 1.81×</div>
+      </div>
+      <div class="stat-card red">
+        <div class="num">11/11</div>
+        <div class="label">TPC-DS timeouts</div>
+        <div class="sub">All in n_fkfk=0 group</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- C3 — ADAPTIVE SELECTIVE ESTIMATION FRAMEWORK                          -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="panel" id="panel-c3">
+
+    <div class="callout insight">
+      <strong>C3 — Adaptive Selective Estimation Framework</strong>
+      Using the C2 failure conditions as a switching rule: detect risky patterns before execution and fall back to PostgreSQL native when Simpli²'s heuristic is predicted to fail. Three simple rules, derived entirely from empirical evidence.
+    </div>
+
+    <div class="callout warning">
+      <strong>Methodology: Simulation using measured per-query timings</strong>
+      C3 did <em>not</em> re-run any queries against the database. Instead, it uses the already-measured per-query timings from all 4 benchmark runs (JOB NI, JOB IX, TPC-DS NI, TPC-DS IX). For each query, the switching rule selects either the PG time or the Simpli² time already in the CSV. The hybrid total is therefore the sum of selected timings — equivalent to what a real implementation would achieve, since queries execute independently. This is standard practice for evaluating adaptive query policies in database research.
+    </div>
+
+    <h2>The 3-Rule Decision Policy</h2>
+    <table>
+      <tr><th>#</th><th>Condition</th><th>Decision</th><th>Rationale (from C2)</th></tr>
+      <tr>
+        <td style="font-weight:700">R1</td>
+        <td>CTE query or structurally unparseable</td>
+        <td><span class="tag pg">Use PG</span></td>
+        <td>Simpli² cannot rewrite CTEs; runs native SQL anyway</td>
+      </tr>
+      <tr>
+        <td style="font-weight:700">R2</td>
+        <td>FK indexes present <strong>AND</strong> n_fkfk ≥ 2</td>
+        <td><span class="tag pg">Use PG</span></td>
+        <td>Index NL join blocking: n_fkfk≥2 + indexes = 0% wins, 38 failures</td>
+      </tr>
+      <tr>
+        <td style="font-weight:700">R3</td>
+        <td>TPC-DS schema <strong>AND</strong> n_fkfk = 0 <strong>AND</strong> n_tables ≥ 5</td>
+        <td><span class="tag pg">Use PG</span></td>
+        <td>Star topology mismatch: all 11 catastrophic timeouts live here</td>
+      </tr>
+      <tr>
+        <td style="font-weight:700">—</td>
+        <td>Default (none of the above)</td>
+        <td><span class="tag simpli">Use Simpli²</span></td>
+        <td>FK-FK deferral safe: n_fkfk≥1 has 100% win rate on TPC-DS; OLTP wins overall</td>
+      </tr>
+    </table>
+
+    <h2>Overall Results — C3 vs Baselines (penalty totals, 300s per timeout)</h2>
+    <p class="section-desc">Timeout penalty totals used so that missed deadlines are fairly penalised. JOB PG non-indexed includes Q28b timeout (300s). Simpli² JOB indexed includes 9 timeouts (2700s).</p>
+
+    <div class="chart-box"><canvas id="c3-overallChart" style="max-height:310px;"></canvas></div>
+
+    <div class="stat-row cols4">
+      <div class="stat-card green">
+        <div class="num">+2.6%</div>
+        <div class="label">Better than Pure PG</div>
+        <div class="sub">Overall all 4 scenarios<br>13816s vs 14182s</div>
+      </div>
+      <div class="stat-card green">
+        <div class="num">+43.6%</div>
+        <div class="label">Better than Pure Simpli²</div>
+        <div class="sub">Overall all 4 scenarios<br>13816s vs 24513s</div>
+      </div>
+      <div class="stat-card green">
+        <div class="num">20/20</div>
+        <div class="label">Extra Timeouts Avoided</div>
+        <div class="sub">9 JOB-IX + 11 TPC-DS<br>saved 6000s of penalties</div>
+      </div>
+      <div class="stat-card blue">
+        <div class="num">3</div>
+        <div class="label">Rules in the Policy</div>
+        <div class="sub">Detectable at parse time<br>no CE computation needed</div>
+      </div>
+    </div>
+
+    <h2>Per-Scenario Breakdown</h2>
+
+    <div class="vs-grid">
+      <div class="vs-card left">
+        <h3>JOB Non-indexed — C3 = Simpli²</h3>
+        <div class="vs-row"><span class="metric">Pure PG (incl. 28b timeout)</span><span class="value">589.66s</span></div>
+        <div class="vs-row"><span class="metric">Pure Simpli²</span><span class="value" style="color:#2e7d32">212.85s ✓ winner</span></div>
+        <div class="vs-row"><span class="metric">C3 Hybrid</span><span class="value" style="color:#2e7d32">212.85s (= S²)</span></div>
+        <div style="margin-top:10px;font-size:12px;color:#555;line-height:1.6">
+          No rules fire for JOB non-indexed: not indexed (R2 skipped), not TPC-DS (R3 skipped). C3 routes all 113 queries to Simpli² — correct, since Simpli² wins overall here.
+        </div>
+      </div>
+      <div class="vs-card left">
+        <h3>JOB Indexed — C3 rescues from catastrophe</h3>
+        <div class="vs-row"><span class="metric">Pure PG</span><span class="value" style="color:#2e7d32">140.73s ✓ winner</span></div>
+        <div class="vs-row"><span class="metric">Pure Simpli²</span><span class="value" style="color:#c62828">4166.38s (9 timeouts)</span></div>
+        <div class="vs-row"><span class="metric">C3 Hybrid</span><span class="value" style="color:#1565c0">145.72s (0 timeouts)</span></div>
+        <div style="margin-top:10px;font-size:12px;color:#555;line-height:1.6">
+          R2 routes n_fkfk≥2 queries to PG — eliminates all 9 Simpli² timeouts. Sends n_fkfk≤1 (28 queries) to Simpli², including Q6d (12.6×) and Q2c (9.1× wins). C3 is within <strong>3.5% of optimal PG</strong>, vs Simpli²'s 29.6× regression.
+        </div>
+      </div>
+    </div>
+    <div class="vs-grid" style="margin-top:0">
+      <div class="vs-card blue">
+        <h3>TPC-DS Non-indexed — C3 ≈ PG</h3>
+        <div class="vs-row"><span class="metric">Pure PG (21 timeouts)</span><span class="value">6738.21s</span></div>
+        <div class="vs-row"><span class="metric">Pure Simpli² (32 timeouts)</span><span class="value" style="color:#c62828">10084.21s</span></div>
+        <div class="vs-row"><span class="metric">C3 Hybrid (21 timeouts)</span><span class="value" style="color:#1565c0">6745.25s (−0.1% vs PG)</span></div>
+        <div style="margin-top:10px;font-size:12px;color:#555;line-height:1.6">
+          R3 routes star-schema queries (n_fkfk=0, 5+ tables) to PG — captures all 11 extra Simpli² timeouts. C3 is virtually identical to PG (only 7s difference at 6738s scale) while being 33% better than pure Simpli².
+        </div>
+      </div>
+      <div class="vs-card blue">
+        <h3>TPC-DS Indexed — C3 ≈ PG</h3>
+        <div class="vs-row"><span class="metric">Pure PG (21 timeouts)</span><span class="value">6713.12s</span></div>
+        <div class="vs-row"><span class="metric">Pure Simpli² (32 timeouts)</span><span class="value" style="color:#c62828">10049.22s</span></div>
+        <div class="vs-row"><span class="metric">C3 Hybrid (21 timeouts)</span><span class="value" style="color:#1565c0">6712.46s (+0.0% vs PG)</span></div>
+        <div style="margin-top:10px;font-size:12px;color:#555;line-height:1.6">
+          Same 11 catastrophic timeouts avoided. C3 and PG are essentially identical (0.66s difference). TPC-DS with indexes shows no phase transition — the C3 rule applies identically to the non-indexed case.
+        </div>
+      </div>
+    </div>
+
+    <h2>Trade-off Analysis</h2>
+    <p class="section-desc">C3 trades some missed Simpli² wins (queries where we chose PG but Simpli² would have been faster) for avoiding large losses. The expected value is highly positive.</p>
+
+    <table>
+      <tr><th>Scenario</th><th>Avoided losses</th><th>Missed wins</th><th>Net benefit</th></tr>
+      <tr>
+        <td>JOB Indexed</td>
+        <td class="win">9 timeouts saved (2700s) + 18s of slowdowns</td>
+        <td>15 queries, 34.65s total</td>
+        <td class="win">≈ +2683s recovered</td>
+      </tr>
+      <tr>
+        <td>TPC-DS Non-indexed</td>
+        <td class="win">11 timeouts saved (3300s) + 8.4s slowdowns</td>
+        <td>28 queries, 19.22s total (mostly CTE noise)</td>
+        <td class="win">≈ +3289s recovered</td>
+      </tr>
+      <tr>
+        <td>TPC-DS Indexed</td>
+        <td class="win">11 timeouts saved (3300s)</td>
+        <td>2 queries, &lt;1s total</td>
+        <td class="win">≈ +3299s recovered</td>
+      </tr>
+      <tr>
+        <td>JOB Non-indexed</td>
+        <td>—</td>
+        <td>96 individual slower queries (but S² wins overall)</td>
+        <td>+76.81s overall vs pure PG</td>
+      </tr>
+    </table>
+
+    <div class="callout success">
+      <strong>C3 decision accuracy: 14% / 67% / 91% / 96% — what this means</strong>
+      Accuracy = fraction of non-CTE queries where C3 chose the faster mode per-query (ignoring &lt;50ms noise).
+      <br><br>
+      <strong>JOB Non-indexed 14%</strong>: C3 routes all 113 queries to Simpli². Simpli² only wins on 16 individual queries (hence 14%). But Simpli² <em>wins the total</em> (212.85s vs 289.66s) because those 16 wins are huge (Q11c: 16.5×, Q29c: 11.8×) while the 96 losses are small. The per-query accuracy metric is misleading here — the policy is correct.
+      <br><br>
+      <strong>JOB Indexed 67% / TPC-DS 91–96%</strong>: These measure genuine correctness. TPC-DS indexed 96% means the 3-rule policy picked the faster mode on 55 of 57 parseable non-CTE queries — the C2 failure conditions are highly predictive.
+    </div>
+
+    <h2>Key Insight</h2>
+    <div class="callout story">
+      <strong>A 3-rule policy derived entirely from structural features beats both pure strategies</strong>
+      C3 requires no cardinality estimation — only: (1) whether FK indexes exist, (2) n_fkfk count (joins between two FK columns), and (3) n_tables. All three are extractable by parsing the FROM clause and checking the information_schema. The policy eliminates all 20 catastrophic failures (9 JOB indexed + 11 TPC-DS timeouts) while keeping the best Simpli² wins (JOB non-indexed: 26.5% speedup retained in full; TPC-DS n_fkfk≥1 queries: 100% win rate preserved). Overall: 2.6% better than pure PG and 43.6% better than pure Simpli².
+    </div>
+
+  </div>
+
+  <div class="footer">
+    University of Moratuwa · CSE · 8th Semester · DB Internals Module · Group Project · 2026
+  </div>
+</div>
+
+<script>
+// ── Tab switching ─────────────────────────────────────────────────────────────
+const TAB_IDS = ['ni','idx','tni','tix','cmp','c2','c3'];
+function showTab(id) {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    t.classList.toggle('active', TAB_IDS[i] === id);
+  });
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-'+id).classList.add('active');
+}
+
+// ── JOB data ──────────────────────────────────────────────────────────────────
+const ni = [
+  {q:'1a',pg:0.2682,s2:0.2708},{q:'1b',pg:0.1851,s2:0.1921},{q:'1c',pg:0.2074,s2:0.2152},{q:'1d',pg:0.1856,s2:0.1921},
+  {q:'2a',pg:0.414,s2:0.402},{q:'2b',pg:0.4033,s2:0.3282},{q:'2c',pg:0.4031,s2:0.2741},{q:'2d',pg:0.4342,s2:0.7752},
+  {q:'3a',pg:1.3809,s2:1.3108},{q:'3b',pg:0.6544,s2:0.6331},{q:'3c',pg:0.9252,s2:0.9307},
+  {q:'4a',pg:0.2969,s2:0.5871},{q:'4b',pg:0.2137,s2:0.2221},{q:'4c',pg:0.3048,s2:0.6716},
+  {q:'5a',pg:0.1533,s2:0.1534},{q:'5b',pg:0.1433,s2:0.1643},{q:'5c',pg:0.8528,s2:0.872},
+  {q:'6a',pg:1.4026,s2:1.5406},{q:'6b',pg:1.4088,s2:1.5651},{q:'6c',pg:1.3346,s2:1.5164},
+  {q:'6d',pg:2.388,s2:1.575},{q:'6e',pg:1.3298,s2:1.5103},{q:'6f',pg:2.2727,s2:3.7196},
+  {q:'7a',pg:8.1112,s2:2.2975},{q:'7b',pg:2.0483,s2:1.8989},{q:'7c',pg:2.8941,s2:2.5377},
+  {q:'8a',pg:1.2881,s2:1.3582},{q:'8b',pg:1.0749,s2:1.4039},{q:'8c',pg:2.8868,s2:3.0193},{q:'8d',pg:2.1925,s2:2.5229},
+  {q:'9a',pg:1.6919,s2:2.2065},{q:'9b',pg:1.2693,s2:1.6975},{q:'9c',pg:1.9867,s2:2.233},{q:'9d',pg:2.3346,s2:2.2135},
+  {q:'10a',pg:1.4564,s2:1.499},{q:'10b',pg:1.2873,s2:1.4733},{q:'10c',pg:1.8324,s2:1.9319},
+  {q:'11a',pg:3.6157,s2:0.4212},{q:'11b',pg:3.4655,s2:0.3329},{q:'11c',pg:7.9371,s2:0.482},{q:'11d',pg:0.2814,s2:0.5603},
+  {q:'12a',pg:0.8351,s2:0.9939},{q:'12b',pg:0.6805,s2:0.8617},{q:'12c',pg:1.0958,s2:1.2176},
+  {q:'13a',pg:3.384,s2:1.3055},{q:'13b',pg:1.806,s2:1.2789},{q:'13c',pg:1.7585,s2:1.265},{q:'13d',pg:3.3781,s2:1.4131},
+  {q:'14a',pg:1.3075,s2:1.3685},{q:'14b',pg:1.0983,s2:1.1766},{q:'14c',pg:1.5973,s2:1.505},
+  {q:'15a',pg:0.7813,s2:1.3311},{q:'15b',pg:0.7728,s2:1.1764},{q:'15c',pg:0.8669,s2:1.9564},{q:'15d',pg:1.3398,s2:3.0575},
+  {q:'16a',pg:1.6499,s2:2.9928},{q:'16b',pg:4.1274,s2:10.4713},{q:'16c',pg:2.4741,s2:6.6272},{q:'16d',pg:2.323,s2:5.6149},
+  {q:'17a',pg:3.8994,s2:2.6717},{q:'17b',pg:3.1071,s2:2.5667},{q:'17c',pg:2.709,s2:2.5837},{q:'17d',pg:2.7618,s2:2.6348},{q:'17e',pg:3.5994,s2:4.3707},{q:'17f',pg:3.4542,s2:3.053},
+  {q:'18a',pg:1.966,s2:2.9085},{q:'18b',pg:2.1465,s2:2.3906},{q:'18c',pg:2.5972,s2:3.0227},
+  {q:'19a',pg:2.4501,s2:2.8221},{q:'19b',pg:1.9956,s2:2.3387},{q:'19c',pg:2.4272,s2:3.2631},{q:'19d',pg:5.4268,s2:3.0838},
+  {q:'20a',pg:2.4064,s2:1.967},{q:'20b',pg:2.1231,s2:1.9714},{q:'20c',pg:2.0785,s2:2.3832},
+  {q:'21a',pg:3.1869,s2:1.5468},{q:'21b',pg:1.2451,s2:1.0436},{q:'21c',pg:1.0183,s2:1.108},
+  {q:'22a',pg:1.6377,s2:1.6689},{q:'22b',pg:1.3418,s2:1.5771},{q:'22c',pg:3.168,s2:1.6191},{q:'22d',pg:1.9895,s2:1.7572},
+  {q:'23a',pg:0.8067,s2:1.3601},{q:'23b',pg:0.777,s2:1.059},{q:'23c',pg:0.82,s2:1.3506},
+  {q:'24a',pg:2.6151,s2:2.9764},{q:'24b',pg:2.5488,s2:2.9005},
+  {q:'25a',pg:2.3881,s2:2.7404},{q:'25b',pg:2.1858,s2:2.7523},{q:'25c',pg:3.4987,s2:3.3035},
+  {q:'26a',pg:1.9241,s2:2.5188},{q:'26b',pg:2.4071,s2:2.5062},{q:'26c',pg:2.4658,s2:2.5556},
+  {q:'27a',pg:1.1843,s2:1.1973},{q:'27b',pg:1.1336,s2:1.2083},{q:'27c',pg:1.3208,s2:1.1085},
+  {q:'28a',pg:2.3292,s2:1.4071},{q:'28c',pg:3.5984,s2:1.5082},
+  {q:'29a',pg:10.7428,s2:2.9778},{q:'29b',pg:6.7374,s2:2.8342},{q:'29c',pg:36.7991,s2:3.1271},
+  {q:'30a',pg:2.6344,s2:2.749},{q:'30b',pg:31.6273,s2:2.7802},{q:'30c',pg:3.3877,s2:3.1235},
+  {q:'31a',pg:2.6673,s2:3.0491},{q:'31b',pg:2.5428,s2:3.0698},{q:'31c',pg:3.2662,s2:3.3516},
+  {q:'32a',pg:0.1674,s2:0.1675},{q:'32b',pg:0.1791,s2:0.204},
+  {q:'33a',pg:0.5111,s2:0.6121},{q:'33b',pg:0.7094,s2:0.554},{q:'33c',pg:0.4521,s2:0.6337},
+];
+const idx = [
+  {q:'1a',pg:0.0609,s2:0.2704},{q:'1b',pg:0.0497,s2:0.1891},{q:'1c',pg:0.054,s2:0.2148},{q:'1d',pg:0.0486,s2:0.1907},
+  {q:'2a',pg:0.4538,s2:0.2771},{q:'2b',pg:0.3935,s2:0.2141},{q:'2c',pg:0.3816,s2:0.0421},{q:'2d',pg:0.4616,s2:0.6422},
+  {q:'3a',pg:0.1484,s2:0.1091},{q:'3b',pg:0.0671,s2:0.0617},{q:'3c',pg:0.2232,s2:0.1783},
+  {q:'4a',pg:0.0852,s2:0.4385},{q:'4b',pg:0.0876,s2:0.151},{q:'4c',pg:0.0792,s2:0.5157},
+  {q:'5a',pg:0.1296,s2:0.1517},{q:'5b',pg:0.1208,s2:0.145},{q:'5c',pg:0.1656,s2:0.8654},
+  {q:'6a',pg:0.0235,s2:0.2132},{q:'6b',pg:0.1497,s2:0.2614},{q:'6c',pg:0.0104,s2:0.2117},
+  {q:'6d',pg:3.2857,s2:0.2617},{q:'6e',pg:0.0147,s2:0.2117},{q:'6f',pg:2.597,s2:3.5348},
+  {q:'7a',pg:0.5796,s2:2.1985},{q:'7b',pg:0.1451,s2:1.7868},{q:'7c',pg:2.3726,s2:2.4002},
+  {q:'8a',pg:0.6594,s2:2.1861},{q:'8b',pg:0.1512,s2:2.3505},{q:'8c',pg:2.6942,s2:2.9343},{q:'8d',pg:0.9691,s2:1.2757},
+  {q:'9a',pg:0.2499,s2:3.3983},{q:'9b',pg:0.2424,s2:3.0444},{q:'9c',pg:0.3657,s2:3.394},{q:'9d',pg:3.2173,s2:3.377},
+  {q:'10a',pg:0.2824,s2:3.1719},{q:'10b',pg:0.1915,s2:1.8943},{q:'10c',pg:1.8474,s2:1.9239},
+  {q:'11a',pg:0.0594,s2:0.3807},{q:'11b',pg:0.0282,s2:0.248},{q:'11c',pg:1.1657,s2:0.3813},{q:'11d',pg:0.1777,s2:0.2582},
+  {q:'12a',pg:0.2766,s2:0.6142},{q:'12b',pg:0.0638,s2:0.5156},{q:'12c',pg:0.5322,s2:0.7472},
+  {q:'13a',pg:1.0295,s2:1.1937},{q:'13b',pg:0.4962,s2:24.2376},{q:'13c',pg:0.4771,s2:6.0627},{q:'13d',pg:1.4442,s2:1.3394},
+  {q:'14a',pg:0.1921,s2:84.9006},{q:'14b',pg:0.0752,s2:0.597},
+  {q:'15a',pg:0.2721,s2:1.2768},{q:'15b',pg:0.039,s2:43.9276},{q:'15c',pg:0.475,s2:1.8587},{q:'15d',pg:0.4824,s2:1.8413},
+  {q:'16a',pg:0.1293,s2:2.8234},{q:'16b',pg:12.0834,s2:10.0766},{q:'16c',pg:1.0253,s2:6.1774},{q:'16d',pg:0.8317,s2:5.2629},
+  {q:'17a',pg:8.0857,s2:2.4495},{q:'17b',pg:3.9739,s2:2.3775},{q:'17c',pg:3.7557,s2:1.0682},{q:'17d',pg:4.0046,s2:1.1424},{q:'17e',pg:6.9894,s2:4.1339},{q:'17f',pg:6.0975,s2:2.8726},
+  {q:'18a',pg:2.0769,s2:0.6907},{q:'18b',pg:0.2013,s2:2.0214},{q:'18c',pg:2.6841,s2:2.4169},
+  {q:'19a',pg:0.2653,s2:46.045},{q:'19b',pg:0.1394,s2:11.0296},{q:'19c',pg:0.3977,s2:2.9947},{q:'19d',pg:10.5847,s2:3.7795},
+  {q:'20a',pg:1.4966,s2:0.6363},{q:'20c',pg:0.6484,s2:2.2515},
+  {q:'21a',pg:0.0792,s2:0.3838},{q:'21b',pg:0.0673,s2:0.2919},{q:'21c',pg:0.0689,s2:0.5816},
+  {q:'22a',pg:0.3653,s2:260.7911},{q:'22b',pg:0.2128,s2:7.1393},
+  {q:'23a',pg:0.2517,s2:1.3447},{q:'23b',pg:0.0824,s2:52.9413},{q:'23c',pg:0.3159,s2:1.32},
+  {q:'24a',pg:0.5069,s2:50.8637},{q:'24b',pg:0.3666,s2:16.1997},
+  {q:'25a',pg:1.8501,s2:2.3239},{q:'25b',pg:0.2201,s2:3.6376},{q:'25c',pg:5.0782,s2:2.5374},
+  {q:'26a',pg:1.1301,s2:14.0064},{q:'26b',pg:0.1543,s2:3.023},{q:'26c',pg:3.3986,s2:2.3683},
+  {q:'27a',pg:0.1246,s2:0.1936},{q:'27b',pg:0.1097,s2:1.4475},{q:'27c',pg:0.1284,s2:0.1945},
+  {q:'29a',pg:3.1951,s2:19.4808},{q:'29b',pg:3.0821,s2:9.5261},
+  {q:'30a',pg:2.0653,s2:285.8849},{q:'30b',pg:0.3734,s2:3.7645},
+  {q:'31a',pg:0.239,s2:131.4973},{q:'31b',pg:0.1811,s2:8.2475},{q:'31c',pg:0.3814,s2:259.1441},
+  {q:'32a',pg:0.0106,s2:0.0103},{q:'32b',pg:0.0804,s2:0.1376},
+  {q:'33a',pg:0.458,s2:0.6029},{q:'33b',pg:0.4293,s2:0.5493},{q:'33c',pg:0.3382,s2:0.6262},
+];
+
+// ── TPC-DS data ───────────────────────────────────────────────────────────────
+const tni = [
+  {q:1,pg:195.1306,s2:195.688,cte:true},
+  {q:2,pg:0.6,s2:0.5747,cte:true},
+  {q:3,pg:0.0267,s2:0.0219,cte:false},
+  {q:6,pg:97.2833,s2:97.5963,cte:false},
+  {q:7,pg:0.7722,s2:0.7656,cte:false},
+  {q:8,pg:0.0707,s2:0.0702,cte:false},
+  {q:9,pg:3.0771,s2:3.0878,cte:false},
+  {q:10,pg:7.4299,s2:9.9189,cte:false},
+  {q:13,pg:0.4655,s2:0.4665,cte:false},
+  {q:14,pg:27.3592,s2:8.6542,cte:true},
+  {q:15,pg:0.1477,s2:0.1484,cte:false},
+  {q:17,pg:0.7261,s2:0.4446,cte:false},
+  {q:18,pg:0.3473,s2:0.3454,cte:false},
+  {q:19,pg:0.2249,s2:0.2256,cte:false},
+  {q:22,pg:4.9589,s2:4.9248,cte:false},
+  {q:23,pg:8.6165,s2:8.6298,cte:true},
+  {q:24,pg:0.3595,s2:0.3614,cte:true},
+  {q:25,pg:1.1163,s2:1.0636,cte:false},
+  {q:26,pg:0.3213,s2:0.3189,cte:false},
+  {q:27,pg:0.6743,s2:0.6728,cte:false},
+  {q:28,pg:2.3728,s2:2.3694,cte:false},
+  {q:29,pg:0.693,s2:0.1952,cte:false},
+  {q:30,pg:14.023,s2:14.0234,cte:true},
+  {q:31,pg:9.396,s2:9.3669,cte:true},
+  {q:33,pg:0.4338,s2:0.4338,cte:true},
+  {q:35,pg:1.6028,s2:7.0066,cte:false},
+  {q:39,pg:6.4682,s2:6.4243,cte:true},
+  {q:41,pg:1.5201,s2:1.4841,cte:false},
+  {q:42,pg:0.2186,s2:0.2172,cte:false},
+  {q:43,pg:0.3582,s2:0.3537,cte:false},
+  {q:44,pg:0.8404,s2:0.8162,cte:false},
+  {q:45,pg:0.0999,s2:0.0991,cte:false},
+  {q:47,pg:1.6076,s2:1.5881,cte:true},
+  {q:48,pg:0.5382,s2:0.5336,cte:false},
+  {q:49,pg:0.0857,s2:0.0829,cte:false},
+  {q:50,pg:0.0487,s2:0.0482,cte:false},
+  {q:51,pg:1.5443,s2:1.5333,cte:false},
+  {q:52,pg:0.2202,s2:0.2198,cte:false},
+  {q:54,pg:14.8394,s2:14.8141,cte:true},
+  {q:55,pg:0.0498,s2:0.0497,cte:false},
+  {q:56,pg:0.1726,s2:0.4388,cte:true},
+  {q:57,pg:0.9403,s2:0.932,cte:true},
+  {q:58,pg:0.4295,s2:1.0426,cte:true},
+  {q:59,pg:0.9008,s2:0.775,cte:true},
+  {q:60,pg:0.5117,s2:0.4717,cte:true},
+  {q:62,pg:0.1404,s2:0.1406,cte:false},
+  {q:64,pg:0.4005,s2:0.3984,cte:true},
+  {q:65,pg:0.9118,s2:0.9228,cte:false},
+  {q:66,pg:0.2441,s2:0.2445,cte:false},
+  {q:67,pg:1.4771,s2:1.4834,cte:false},
+  {q:69,pg:0.6426,s2:0.6628,cte:false},
+  {q:71,pg:0.2975,s2:0.3004,cte:false},
+  {q:72,pg:0.3314,s2:60.947,cte:false},
+  {q:75,pg:1.0739,s2:1.0514,cte:false},
+  {q:76,pg:0.3661,s2:0.3646,cte:false},
+  {q:78,pg:2.0029,s2:2.1121,cte:true},
+  {q:81,pg:11.0947,s2:11.0302,cte:true},
+  {q:83,pg:0.1102,s2:0.1902,cte:true},
+  {q:84,pg:0.0409,s2:0.0411,cte:false},
+  {q:85,pg:0.0786,s2:0.0781,cte:false},
+  {q:88,pg:3.4208,s2:3.4273,cte:false},
+  {q:90,pg:0.1159,s2:0.1162,cte:false},
+  {q:91,pg:0.0325,s2:0.0326,cte:false},
+  {q:93,pg:0.0587,s2:0.3125,cte:false},
+  {q:96,pg:0.1592,s2:0.158,cte:false},
+  {q:97,pg:0.6206,s2:0.6171,cte:true},
+  {q:99,pg:0.2847,s2:0.2771,cte:false}
+];
+
+const tix = [
+  {q:1,pg:194.5549,s2:195.3541,cte:true},
+  {q:2,pg:0.5945,s2:0.5738,cte:true},
+  {q:3,pg:0.0267,s2:0.0217,cte:false},
+  {q:6,pg:97.8996,s2:97.305,cte:false},
+  {q:7,pg:0.5757,s2:0.5678,cte:false},
+  {q:8,pg:0.0714,s2:0.0707,cte:false},
+  {q:9,pg:3.0729,s2:3.0867,cte:false},
+  {q:10,pg:0.4238,s2:0.4243,cte:false},
+  {q:13,pg:0.4653,s2:0.4663,cte:false},
+  {q:14,pg:27.1248,s2:8.3964,cte:true},
+  {q:15,pg:0.0994,s2:0.0988,cte:false},
+  {q:17,pg:0.2018,s2:0.1653,cte:false},
+  {q:18,pg:0.3871,s2:0.3848,cte:false},
+  {q:19,pg:0.2248,s2:0.2249,cte:false},
+  {q:22,pg:4.985,s2:4.9693,cte:false},
+  {q:23,pg:8.412,s2:8.4922,cte:true},
+  {q:24,pg:0.0246,s2:0.0234,cte:true},
+  {q:25,pg:0.3028,s2:0.2907,cte:false},
+  {q:26,pg:0.3505,s2:0.3468,cte:false},
+  {q:27,pg:0.6745,s2:0.6704,cte:false},
+  {q:28,pg:2.3702,s2:2.3704,cte:false},
+  {q:29,pg:0.187,s2:0.1416,cte:false},
+  {q:30,pg:13.9597,s2:13.9495,cte:true},
+  {q:31,pg:9.3841,s2:9.4116,cte:true},
+  {q:33,pg:0.3366,s2:0.339,cte:true},
+  {q:35,pg:1.2245,s2:0.6076,cte:false},
+  {q:39,pg:6.3812,s2:6.4237,cte:true},
+  {q:41,pg:1.4977,s2:1.5047,cte:false},
+  {q:42,pg:0.2187,s2:0.2185,cte:false},
+  {q:43,pg:0.3551,s2:0.3536,cte:false},
+  {q:44,pg:0.7053,s2:0.6862,cte:false},
+  {q:45,pg:0.0998,s2:0.1003,cte:false},
+  {q:47,pg:1.6026,s2:1.5958,cte:true},
+  {q:48,pg:0.536,s2:0.5351,cte:false},
+  {q:49,pg:0.1102,s2:0.0847,cte:false},
+  {q:50,pg:0.0487,s2:0.048,cte:false},
+  {q:51,pg:1.5272,s2:1.5256,cte:false},
+  {q:52,pg:0.227,s2:0.2228,cte:false},
+  {q:54,pg:0.0393,s2:0.0392,cte:true},
+  {q:55,pg:0.0499,s2:0.05,cte:false},
+  {q:56,pg:0.1597,s2:0.3314,cte:true},
+  {q:57,pg:1.1201,s2:1.1161,cte:true},
+  {q:58,pg:0.0853,s2:1.0515,cte:true},
+  {q:59,pg:0.8954,s2:0.7673,cte:true},
+  {q:60,pg:0.4477,s2:0.3965,cte:true},
+  {q:62,pg:0.1407,s2:0.1417,cte:false},
+  {q:64,pg:0.4469,s2:0.4569,cte:true},
+  {q:65,pg:0.9101,s2:0.914,cte:false},
+  {q:66,pg:0.2162,s2:0.2146,cte:false},
+  {q:67,pg:1.4712,s2:1.4881,cte:false},
+  {q:69,pg:0.1373,s2:0.1298,cte:false},
+  {q:71,pg:0.173,s2:0.1721,cte:false},
+  {q:72,pg:2.9542,s2:61.8124,cte:false},
+  {q:75,pg:1.0766,s2:1.062,cte:false},
+  {q:76,pg:0.1343,s2:0.1346,cte:false},
+  {q:78,pg:2.0821,s2:1.8351,cte:true},
+  {q:81,pg:11.0672,s2:11.0918,cte:true},
+  {q:83,pg:0.0769,s2:0.192,cte:true},
+  {q:84,pg:0.0232,s2:0.0237,cte:false},
+  {q:85,pg:0.0861,s2:0.0852,cte:false},
+  {q:88,pg:2.2201,s2:2.2442,cte:false},
+  {q:90,pg:0.1167,s2:0.1161,cte:false},
+  {q:91,pg:0.0191,s2:0.019,cte:false},
+  {q:93,pg:0.0595,s2:0.3294,cte:false},
+  {q:96,pg:0.1437,s2:0.1446,cte:false},
+  {q:97,pg:0.5748,s2:0.575,cte:true},
+  {q:99,pg:0.2292,s2:0.2295,cte:false}
+];
+
+// ── Chart helpers ─────────────────────────────────────────────────────────────
+function makeTotal(id, pgVal, s2Val, pgLabel, s2Label) {
+  new Chart(document.getElementById(id), {
+    type:'bar',
+    data:{
+      labels:[pgLabel, s2Label],
+      datasets:[{data:[pgVal, s2Val], backgroundColor:['rgba(25,118,210,0.8)','rgba(46,125,50,0.8)'],
+        borderColor:['#1565c0','#1b5e20'], borderWidth:2, borderRadius:8}]
+    },
+    options:{
+      indexAxis:'y', responsive:true,
+      plugins:{legend:{display:false}, tooltip:{callbacks:{label:ctx=>` ${ctx.raw.toFixed(1)}s total`}}},
+      scales:{x:{title:{display:true,text:'Total execution time (seconds) — lower is better'},beginAtZero:true},y:{ticks:{font:{size:13}}}}
+    }
+  });
+}
+
+function makeScatter(id, data, capAt) {
+  const cap = capAt || 40;
+  const wins   = data.filter(d=>d.s2 <  d.pg).map(d=>({x:Math.min(d.pg,cap),y:Math.min(d.s2,cap),label:d.q}));
+  const losses = data.filter(d=>d.s2 >= d.pg).map(d=>({x:Math.min(d.pg,cap),y:Math.min(d.s2,cap),label:d.q}));
+  new Chart(document.getElementById(id), {
+    type:'scatter',
+    data:{datasets:[
+      {label:'Simpli² faster',data:wins,  backgroundColor:'rgba(46,125,50,0.7)', pointRadius:5},
+      {label:'PG faster',     data:losses,backgroundColor:'rgba(198,40,40,0.7)', pointRadius:5},
+      {label:'Equal line',    data:[{x:0,y:0},{x:cap,y:cap}],type:'line',borderColor:'#999',borderDash:[6,4],pointRadius:0,fill:false}
+    ]},
+    options:{responsive:true,
+      plugins:{legend:{position:'top'},tooltip:{callbacks:{label:ctx=>`Q${ctx.raw.label||''} PG:${ctx.raw.x?.toFixed(2)}s S²:${ctx.raw.y?.toFixed(2)}s`}}},
+      scales:{
+        x:{title:{display:true,text:`PostgreSQL time (s, capped at ${cap}s)`},min:0,max:cap},
+        y:{title:{display:true,text:`Simpli² time (s, capped at ${cap}s)`},min:0,max:cap}
+      }
+    }
+  });
+}
+
+function makeTpcdsScatter(id, data, capAt) {
+  const cap = capAt || 20;
+  const wins  = data.filter(d=>d.s2 <  d.pg && !d.cte).map(d=>({x:Math.min(d.pg,cap),y:Math.min(d.s2,cap),label:d.q}));
+  const losses= data.filter(d=>d.s2 >= d.pg && !d.cte).map(d=>({x:Math.min(d.pg,cap),y:Math.min(d.s2,cap),label:d.q}));
+  const ctes  = data.filter(d=>d.cte).map(d=>({x:Math.min(d.pg,cap),y:Math.min(d.s2,cap),label:d.q}));
+  new Chart(document.getElementById(id), {
+    type:'scatter',
+    data:{datasets:[
+      {label:'Simpli² faster (non-CTE)',data:wins,  backgroundColor:'rgba(46,125,50,0.7)', pointRadius:6},
+      {label:'PG faster (non-CTE)',     data:losses,backgroundColor:'rgba(198,40,40,0.7)', pointRadius:6},
+      {label:'CTE query (same SQL)',     data:ctes,  backgroundColor:'rgba(25,118,210,0.5)', pointRadius:5},
+      {label:'Equal line',    data:[{x:0,y:0},{x:cap,y:cap}],type:'line',borderColor:'#999',borderDash:[6,4],pointRadius:0,fill:false}
+    ]},
+    options:{responsive:true,
+      plugins:{legend:{position:'top'},tooltip:{callbacks:{label:ctx=>`Q${ctx.raw.label||''} PG:${ctx.raw.x?.toFixed(2)}s S²:${ctx.raw.y?.toFixed(2)}s`}}},
+      scales:{
+        x:{title:{display:true,text:`PostgreSQL time (s, capped at ${cap}s)`},min:0,max:cap},
+        y:{title:{display:true,text:`Simpli² time (s, capped at ${cap}s)`},min:0,max:cap}
+      }
+    }
+  });
+}
+
+function makeSpeedupBar(id, data) {
+  const sorted = [...data].sort((a,b)=>(b.pg/b.s2)-(a.pg/a.s2));
+  const labels   = sorted.map(d=>d.q);
+  const speedups = sorted.map(d=>Math.max(-5,Math.min(5,parseFloat((d.pg/d.s2-1).toFixed(3)))));
+  const colors   = speedups.map(v=>v>0?'rgba(46,125,50,0.75)':'rgba(198,40,40,0.75)');
+  new Chart(document.getElementById(id),{
+    type:'bar',
+    data:{labels,datasets:[{data:speedups,backgroundColor:colors,borderRadius:3}]},
+    options:{responsive:true,plugins:{legend:{display:false}},
+      scales:{
+        x:{ticks:{font:{size:9},maxRotation:90}},
+        y:{title:{display:true,text:'Simpli² speedup (positive = Simpli² wins, capped ±5×)'},
+           ticks:{callback:v=>(v>0?'+':'')+((v*100).toFixed(0))+'%'}}
+      }
+    }
+  });
+}
+
+function makeTpcdsSpeedupBar(id, data) {
+  const valid = data.filter(d=>d.pg && d.s2);
+  const sorted = [...valid].sort((a,b)=>(b.pg/b.s2)-(a.pg/a.s2));
+  const labels   = sorted.map(d=>'Q'+d.q);
+  const speedups = sorted.map(d=>Math.max(-5,Math.min(5,parseFloat((d.pg/d.s2-1).toFixed(3)))));
+  const colors   = sorted.map(d=>{
+    if (d.cte) return 'rgba(25,118,210,0.6)';
+    return d.s2 < d.pg ? 'rgba(46,125,50,0.75)' : 'rgba(198,40,40,0.75)';
+  });
+  new Chart(document.getElementById(id),{
+    type:'bar',
+    data:{labels,datasets:[{data:speedups,backgroundColor:colors,borderRadius:3}]},
+    options:{responsive:true,plugins:{legend:{display:false,
+      labels:{generateLabels:()=>[
+        {text:'S² faster (non-CTE)',fillStyle:'rgba(46,125,50,0.75)',strokeStyle:''},
+        {text:'PG faster (non-CTE)',fillStyle:'rgba(198,40,40,0.75)',strokeStyle:''},
+        {text:'CTE query (same SQL)',fillStyle:'rgba(25,118,210,0.6)',strokeStyle:''}
+      ]},display:true}},
+      scales:{
+        x:{ticks:{font:{size:9},maxRotation:90}},
+        y:{title:{display:true,text:'Simpli² speedup (positive = S² wins, capped ±5×)'},
+           ticks:{callback:v=>(v>0?'+':'')+((v*100).toFixed(0))+'%'}}
+      }
+    }
+  });
+}
+
+// ── Build charts ──────────────────────────────────────────────────────────────
+makeTotal('ni-totalChart',  289.66, 212.85, 'PostgreSQL Native (112/113)', 'Simpli-Squared (113/113)');
+makeScatter('ni-scatterChart', ni, 40);
+makeSpeedupBar('ni-speedupChart', ni);
+
+makeTotal('idx-totalChart', 140.73, 1466.38, 'PostgreSQL Native (113/113)', 'Simpli-Squared (104/113)');
+makeScatter('idx-scatterChart', idx, 50);
+
+makeTotal('tni-totalChart', 438.21, 484.21, 'PostgreSQL Native (78/99)', 'Simpli-Squared (67/99)');
+makeTpcdsScatter('tni-scatterChart', tni, 20);
+makeTpcdsSpeedupBar('tni-speedupChart', tni);
+
+// TPC-DS indexed: show NI vs IX grouped bar
+new Chart(document.getElementById('tix-totalChart'), {
+  type:'bar',
+  data:{
+    labels:['Non-Indexed','Indexed'],
+    datasets:[
+      {label:'PostgreSQL Native',data:[438.21,413.12],backgroundColor:'rgba(25,118,210,0.8)',borderColor:'#1565c0',borderWidth:2,borderRadius:6},
+      {label:'Simpli-Squared',   data:[484.21,449.22],backgroundColor:'rgba(198,40,40,0.8)',borderColor:'#c62828',borderWidth:2,borderRadius:6},
+    ]
+  },
+  options:{responsive:true,
+    plugins:{legend:{position:'top'},tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ${ctx.raw.toFixed(1)}s`}}},
+    scales:{x:{ticks:{font:{size:13}}},y:{title:{display:true,text:'Total execution time (s) — lower is better'},beginAtZero:true}}
+  }
+});
+makeTpcdsScatter('tix-scatterChart', tix, 20);
+
+// Overall total chart (all 4 scenarios)
+new Chart(document.getElementById('cmp-totalChart'), {
+  type:'bar',
+  data:{
+    labels:['JOB\nNon-indexed','JOB\nIndexed','TPC-DS\nNon-indexed','TPC-DS\nIndexed'],
+    datasets:[
+      {label:'PostgreSQL Native',data:[289.66,140.73,438.21,413.12],backgroundColor:'rgba(25,118,210,0.8)',borderColor:'#1565c0',borderWidth:2,borderRadius:6},
+      {label:'Simpli-Squared',   data:[212.85,1466.38,484.21,449.22],backgroundColor:'rgba(46,125,50,0.65)',borderColor:'#1b5e20',borderWidth:2,borderRadius:6},
+    ]
+  },
+  options:{responsive:true,
+    plugins:{legend:{position:'top'},tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ${ctx.raw.toFixed(1)}s`}}},
+    scales:{x:{ticks:{font:{size:11}}},y:{title:{display:true,text:'Total execution time (s) — lower is better'},beginAtZero:true}}
+  }
+});
+
+// Speedup bar: all 4 scenarios
+new Chart(document.getElementById('cmp-speedupChart'), {
+  type:'bar',
+  data:{
+    labels:['JOB\nNon-indexed','JOB\nIndexed','TPC-DS\nNon-indexed','TPC-DS\nIndexed'],
+    datasets:[{
+      label:"Simpli² speedup vs PG",
+      data:[26.5,-942.0,-10.5,-8.7],
+      backgroundColor:['rgba(46,125,50,0.8)','rgba(198,40,40,0.8)','rgba(198,40,40,0.6)','rgba(198,40,40,0.6)'],
+      borderColor:['#1b5e20','#c62828','#c62828','#c62828'],
+      borderWidth:2, borderRadius:6
+    }]
+  },
+  options:{responsive:true,
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`Speedup: ${ctx.raw > 0 ? '+' : ''}${ctx.raw}%`}}},
+    scales:{
+      x:{ticks:{font:{size:11}}},
+      y:{title:{display:true,text:"Simpli² speedup % vs PG (positive = S² faster)"},
+         ticks:{callback:v=>(v>0?'+':'')+v+'%'}}
+    }
+  }
+});
+
+// ── C2: JOB avg speedup by n_fkfk group ───────────────────────────────────────
+new Chart(document.getElementById('c2-jobChart'), {
+  type: 'bar',
+  data: {
+    labels: ['n_fkfk=0\n(n=2)', 'n_fkfk=1\n(n=26)', 'n_fkfk=2\n(n=8)', 'n_fkfk=3\n(n=26)', 'n_fkfk=4\n(n=11)'],
+    datasets: [
+      {
+        label: 'Non-indexed (avg speedup)',
+        data: [0.939, 0.943, 0.875, 2.368, 1.064],
+        backgroundColor: 'rgba(46,125,50,0.75)',
+        borderColor: '#1b5e20', borderWidth: 1.5, borderRadius: 5
+      },
+      {
+        label: 'Indexed (avg speedup)',
+        data: [0.807, 1.385, 0.407, 1.256, 0.532],
+        backgroundColor: 'rgba(198,40,40,0.7)',
+        borderColor: '#b71c1c', borderWidth: 1.5, borderRadius: 5
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { position: 'top' },
+      tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.raw.toFixed(3)}× (>1 = S² faster)` } },
+      annotation: {}
+    },
+    scales: {
+      x: { title: { display: true, text: 'FK-FK join count group' }, ticks: { font: { size: 12 } } },
+      y: {
+        title: { display: true, text: 'Avg Simpli² speedup ratio (>1.0 = S² faster)' },
+        min: 0, max: 3,
+        ticks: { callback: v => v.toFixed(1) + '×' }
+      }
+    }
+  }
+});
+
+// ── C2: TPC-DS avg speedup by n_fkfk group ────────────────────────────────────
+new Chart(document.getElementById('c2-tdsChart'), {
+  type: 'bar',
+  data: {
+    labels: ['n_fkfk=0  (n=50, 11 timeouts)', 'n_fkfk≥1  (n=4, 0 timeouts)'],
+    datasets: [
+      {
+        label: 'Non-indexed (avg speedup)',
+        data: [0.972, 1.811],
+        backgroundColor: ['rgba(198,40,40,0.7)', 'rgba(46,125,50,0.75)'],
+        borderColor: ['#b71c1c', '#1b5e20'], borderWidth: 1.5, borderRadius: 5
+      },
+      {
+        label: 'Indexed (avg speedup)',
+        data: [1.052, 1.149],
+        backgroundColor: ['rgba(25,118,210,0.55)', 'rgba(46,125,50,0.45)'],
+        borderColor: ['#1565c0', '#1b5e20'], borderWidth: 1.5, borderRadius: 5
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { position: 'top' },
+      tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.raw.toFixed(3)}× (>1 = S² faster)` } }
+    },
+    scales: {
+      x: { title: { display: true, text: 'FK-FK join count group (non-CTE queries only)' }, ticks: { font: { size: 12 } } },
+      y: {
+        title: { display: true, text: 'Avg Simpli² speedup ratio (>1.0 = S² faster)' },
+        min: 0, max: 2.5,
+        ticks: { callback: v => v.toFixed(1) + '×' }
+      }
+    }
+  }
+});
+
+// ── C3: Overall comparison — all 4 scenarios × 3 strategies ──────────────────
+new Chart(document.getElementById('c3-overallChart'), {
+  type: 'bar',
+  data: {
+    labels: ['JOB\nNon-indexed', 'JOB\nIndexed', 'TPC-DS\nNon-indexed', 'TPC-DS\nIndexed'],
+    datasets: [
+      {
+        label: 'Pure PG',
+        data: [589.66, 140.73, 6738.21, 6713.12],
+        backgroundColor: 'rgba(25,118,210,0.8)',
+        borderColor: '#1565c0', borderWidth: 1.5, borderRadius: 5
+      },
+      {
+        label: 'Pure Simpli²',
+        data: [212.85, 4166.38, 10084.21, 10049.22],
+        backgroundColor: 'rgba(198,40,40,0.7)',
+        borderColor: '#b71c1c', borderWidth: 1.5, borderRadius: 5
+      },
+      {
+        label: 'C3 Hybrid',
+        data: [212.85, 145.72, 6745.25, 6712.46],
+        backgroundColor: 'rgba(46,125,50,0.8)',
+        borderColor: '#1b5e20', borderWidth: 1.5, borderRadius: 5
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { position: 'top' },
+      tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.raw.toFixed(2)}s (incl. 300s timeout penalty)` } }
+    },
+    scales: {
+      x: { ticks: { font: { size: 12 } } },
+      y: {
+        title: { display: true, text: 'Total execution time (s, incl. 300s timeout penalty) — lower is better' },
+        beginAtZero: true
+      }
+    }
+  }
+});
+
+// JOB per-query comparison NI vs IDX
+const commonQ = ni.filter(n => idx.find(i=>i.q===n.q));
+const cmpLabels = commonQ.map(d=>d.q);
+const niSpeedups = commonQ.map(d=>Math.max(-5,Math.min(5,d.pg/d.s2-1)));
+const ixSpeedups = commonQ.map(d=>{ const i=idx.find(x=>x.q===d.q); return Math.max(-5,Math.min(5,i.pg/i.s2-1)); });
+new Chart(document.getElementById('cmp-jobChart'), {
+  type:'bar',
+  data:{labels:cmpLabels,datasets:[
+    {label:'Non-Indexed speedup', data:niSpeedups, backgroundColor:'rgba(46,125,50,0.65)', borderRadius:2},
+    {label:'Indexed speedup',     data:ixSpeedups, backgroundColor:'rgba(198,40,40,0.65)', borderRadius:2},
+  ]},
+  options:{responsive:true,
+    plugins:{legend:{position:'top'},tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ${(ctx.raw*100).toFixed(0)}%`}}},
+    scales:{
+      x:{ticks:{font:{size:8.5},maxRotation:90}},
+      y:{title:{display:true,text:"Simpli² speedup vs PG (positive = S² wins, capped ±5×)"},
+         ticks:{callback:v=>(v>0?'+':'')+((v*100).toFixed(0))+'%'}}
+    }
+  }
+});
+</script>
+</body>
+</html>

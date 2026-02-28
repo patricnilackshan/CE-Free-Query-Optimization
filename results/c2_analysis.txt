@@ -1,0 +1,157 @@
+======================================================================
+C2 FAILURE CONDITION ANALYSIS — Simpli-Squared
+======================================================================
+
+── 1. Overall Results by Benchmark × Scenario ──────────────────────────
+
+JOB:
+  Non-indexed:
+    n=113  valid=112  timeouts=0
+    avg speedup=1.525x  win_rate=36%
+    best=16.47x  worst=0.37x
+  Indexed:
+    n=113  valid=104  timeouts=9
+    avg speedup=0.838x  win_rate=22%
+    best=12.56x  worst=0.00x
+
+TPC-DS:
+  Non-indexed:
+    n=99  valid=67  timeouts=11
+    avg speedup=1.024x  win_rate=58%
+    best=3.55x  worst=0.01x
+  Indexed:
+    n=99  valid=67  timeouts=11
+    avg speedup=1.018x  win_rate=57%
+    best=3.23x  worst=0.05x
+
+── 2. JOB: Breakdown by FK-FK Join Count ────────────────────────────────
+
+  Non-indexed:
+  n_fkfk   n_queries  avg_speedup    win_rate     timeouts
+  --------------------------------------------------------
+  0        2          0.939          0          % 0
+  1        26         0.943          23         % 0
+  2        8          0.875          12         % 0
+  3        26         2.368          58         % 0
+  4        11         1.064          36         % 0
+
+  Indexed:
+  n_fkfk   n_queries  avg_speedup    win_rate     timeouts
+  --------------------------------------------------------
+  0        2          0.807          50         % 0
+  1        26         1.385          27         % 0
+  2        8          0.407          0          % 0
+  3        26         1.256          46         % 2
+  4        11         0.532          18         % 0
+
+── 3. JOB: Breakdown by Table Count ────────────────────────────────────
+
+  Non-indexed:
+  n_tables   n_queries  avg_speedup    win_rate     timeouts
+  --------------------------------------------------------
+  4          3          1.027          67         % 0
+  5          20         0.932          20         % 0
+  6          2          0.939          0          % 0
+  7          16         0.968          31         % 0
+  8          21         2.494          38         % 0
+  9          14         1.201          50         % 0
+  10         7          1.057          43         % 0
+  11         10         0.953          20         % 0
+  12         11         1.908          27         % 0
+  14         6          1.374          60         % 0
+  17         3          5.918          100        % 0
+
+── 4. TPC-DS: Breakdown by FK-FK Join Count (non-CTE only) ─────────────
+
+  Non-indexed:
+  n_fkfk   n_queries  avg_speedup    win_rate     timeouts
+  --------------------------------------------------------
+  0        50         0.972          62         % 11
+  1        1          1.010          100        % 0
+  2        3          2.078          100        % 0
+
+  Indexed:
+  n_fkfk   n_queries  avg_speedup    win_rate     timeouts
+  --------------------------------------------------------
+  0        50         1.052          65         % 11
+  1        1          1.015          100        % 0
+  2        3          1.194          100        % 0
+
+── 5. Catastrophic Failures — Simpli² 10× Worse or Timeout ─────────────
+
+  JOB Indexed (38 failures):
+    Q14c    n_tables=8  n_fkfk=3  speedup=TIMEOUT
+    Q20b    n_tables=10  n_fkfk=3  speedup=TIMEOUT
+    Q22c    n_tables=11  n_fkfk=6  speedup=TIMEOUT
+    Q22d    n_tables=11  n_fkfk=6  speedup=TIMEOUT
+    Q28a    n_tables=14  n_fkfk=10  speedup=TIMEOUT
+    Q28b    n_tables=14  n_fkfk=10  speedup=TIMEOUT
+    Q28c    n_tables=14  n_fkfk=10  speedup=TIMEOUT
+    Q29c    n_tables=17  n_fkfk=12  speedup=TIMEOUT
+
+  TPC-DS Non-indexed (12 failures):
+    Q34     n_tables=6  n_fkfk=0  speedup=TIMEOUT
+    Q38     n_tables=5  n_fkfk=0  speedup=TIMEOUT
+    Q46     n_tables=9  n_fkfk=0  speedup=TIMEOUT
+    Q53     n_tables=6  n_fkfk=0  speedup=TIMEOUT
+    Q61     n_tables=7  n_fkfk=0  speedup=TIMEOUT
+    Q63     n_tables=6  n_fkfk=0  speedup=TIMEOUT
+    Q68     n_tables=10  n_fkfk=0  speedup=TIMEOUT
+    Q73     n_tables=6  n_fkfk=0  speedup=TIMEOUT
+
+  TPC-DS Indexed (13 failures):
+    Q34     n_tables=6  n_fkfk=0  speedup=TIMEOUT
+    Q38     n_tables=5  n_fkfk=0  speedup=TIMEOUT
+    Q46     n_tables=9  n_fkfk=0  speedup=TIMEOUT
+    Q53     n_tables=6  n_fkfk=0  speedup=TIMEOUT
+    Q61     n_tables=7  n_fkfk=0  speedup=TIMEOUT
+    Q63     n_tables=6  n_fkfk=0  speedup=TIMEOUT
+    Q68     n_tables=10  n_fkfk=0  speedup=TIMEOUT
+    Q73     n_tables=6  n_fkfk=0  speedup=TIMEOUT
+
+── 6. Best Simpli² Wins (top 5 per scenario) ────────────────────────────
+
+  JOB Non-indexed:
+    Q11c    n_tables=8  n_fkfk=3  speedup=16.47x
+    Q29c    n_tables=17  n_fkfk=12  speedup=11.77x
+    Q30b    n_tables=12  n_fkfk=10  speedup=11.38x
+    Q11b    n_tables=8  n_fkfk=3  speedup=10.41x
+    Q11a    n_tables=8  n_fkfk=3  speedup=8.58x
+
+  JOB Indexed:
+    Q6d     n_tables=5  n_fkfk=1  speedup=12.56x
+    Q2c     n_tables=5  n_fkfk=1  speedup=9.06x
+    Q17c    n_tables=7  n_fkfk=3  speedup=3.52x
+    Q17d    n_tables=7  n_fkfk=3  speedup=3.51x
+    Q17a    n_tables=7  n_fkfk=3  speedup=3.30x
+
+  TPC-DS Non-indexed:
+    Q29     n_tables=8  n_fkfk=2  speedup=3.55x
+    Q14     n_tables=None  n_fkfk=None  speedup=3.16x
+    Q17     n_tables=8  n_fkfk=2  speedup=1.63x
+    Q3      n_tables=3  n_fkfk=0  speedup=1.22x
+    Q59     n_tables=None  n_fkfk=None  speedup=1.16x
+
+── 7. Key Pattern Summary ───────────────────────────────────────────────
+
+  JOB — does FK-FK count predict outcome?
+    Non-indexed, n_fkfk=0 : avg=0.94x  win%=0%  (n=2)
+    Non-indexed, n_fkfk≥1 : avg=1.54x  win%=36%  (n=110)
+    Indexed,     n_fkfk=0 : avg=0.81x  win%=50%  (n=2)
+    Indexed,     n_fkfk≥1 : avg=0.84x  win%=22%  (n=102)
+
+  TPC-DS (non-CTE) — does FK-FK count predict outcome?
+    Non-indexed, n_fkfk=0 : avg=0.97x  win%=62%  timeouts=11  (n=50)
+    Non-indexed, n_fkfk≥1 : avg=1.81x  win%=100%  timeouts=0  (n=4)
+    Indexed,     n_fkfk=0 : avg=1.05x  win%=65%  (n=26)
+    Indexed,     n_fkfk≥1 : avg=1.15x  win%=100%  (n=4)
+
+  Empirical heuristic rules (CORRECTED — data-driven):
+    ✗ JOB, non-indexed, n_fkfk≤2      → Simpli² at parity or slightly slower (avg 0.87–0.94x)
+    ✓ JOB, non-indexed, n_fkfk≥3      → significant speedups (avg 2.37x for n_fkfk=3; best 16.47x)
+    ✗ JOB, indexed, any               → universal degradation (avg 0.84x, 9+ timeouts)
+    ✓ TPC-DS, n_fkfk≥1               → 100% win rate (Simpli²'s deferral works correctly)
+    ✗ TPC-DS, n_fkfk=0, 5+ tables    → ALL 11 catastrophic timeouts occur here (star topology)
+    NOTE: TPC-DS failure is star-schema (FK→PK ordering) NOT FK-FK complexity — opposite of JOB
+
+======================================================================

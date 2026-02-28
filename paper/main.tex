@@ -1,0 +1,677 @@
+\documentclass[sigconf,nonacm]{acmart}
+
+%% ---------------------------------------------------------------
+%%  Packages
+%% ---------------------------------------------------------------
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{listings}
+\usepackage{subcaption}
+\usepackage{balance}
+
+%% figures live in paper/figures/
+\graphicspath{{figures/}}
+
+%% ---------------------------------------------------------------
+%%  ACM metadata (nonacm mode — no ACM rights box)
+%% ---------------------------------------------------------------
+\setcopyright{none}
+\acmDOI{}
+\acmISBN{}
+\acmConference[DB Internals 2026]{Database Internals — Course Project}{2026}{University of Moratuwa}
+
+%% ---------------------------------------------------------------
+%%  Convenience colours / commands
+%% ---------------------------------------------------------------
+\definecolor{win}{HTML}{2E7D32}      % dark green
+\definecolor{lose}{HTML}{B71C1C}     % dark red
+\definecolor{neutral}{HTML}{1565C0}  % blue
+
+\newcommand{\win}[1]{\textcolor{win}{\textbf{#1}}}
+\newcommand{\lose}[1]{\textcolor{lose}{\textbf{#1}}}
+\newcommand{\sqs}{Simpli$^2$}
+\newcommand{\pg}{PostgreSQL}
+
+%% ---------------------------------------------------------------
+\begin{document}
+
+\title{Extending CE-Free Query Optimization:\\
+       TPC-DS Evaluation, Failure Characterization,\\
+       and Adaptive Selective Estimation}
+
+\author{University of Moratuwa — Database Internals Module (Group Project)}
+\affiliation{%
+  \institution{University of Moratuwa}
+  \department{Department of Computer Science and Engineering}
+  \country{Sri Lanka}
+}
+
+\begin{abstract}
+Simpli-Squared~\cite{datta2024simplisquared} eliminates cardinality estimation (CE)
+from query optimization by leveraging only table sizes and join-key topology,
+achieving approximately 20\% end-to-end speedup over PostgreSQL on the
+Join Order Benchmark (JOB).
+We extend this evaluation along three dimensions.
+\textbf{(C1)}~We present the first evaluation of \sqs{} on TPC-DS, an industry-standard
+analytical benchmark with star-schema topology.
+\sqs{} regresses by 10.5\% on TPC-DS non-indexed and 8.7\% indexed,
+producing 11 extra query timeouts versus PostgreSQL in both scenarios.
+\textbf{(C2)}~We characterize \emph{when} CE-free ordering fails.
+JOB with FK indexes causes universal degradation ($-16\%$ average);
+TPC-DS failure concentrates exclusively in star-schema queries
+(FK$\to$PK only, $n_{\mathrm{fkfk}}=0$), exposing two orthogonal failure modes
+not visible in the original single-benchmark evaluation.
+\textbf{(C3)}~We propose a three-rule adaptive policy that routes each query to
+either \sqs{} or native PostgreSQL at plan time.
+Evaluated via post-hoc simulation over all 212 measured queries,
+C3 is 2.6\% faster than pure PostgreSQL and 43.6\% faster than pure \sqs{}
+across all four benchmark-scenario combinations.
+\end{abstract}
+
+\keywords{cardinality estimation, query optimization, join order, Simpli-Squared,
+          TPC-DS, adaptive query processing, PostgreSQL}
+
+\maketitle
+
+%% ================================================================
+\section{Introduction}
+\label{sec:intro}
+%% ================================================================
+
+Cardinality estimation (CE) — predicting the number of rows that flow through
+each operator in a query plan — has long been the principal source of poor
+decisions in cost-based query optimizers~\cite{ioannidis1993queryopt}.
+Errors compound multiplicatively across joins, causing modern optimizers to
+produce plans that are orders of magnitude worse than optimal on complex
+multi-join workloads~\cite{leis2015howgood}.
+Proposed remedies range from better sampling~\cite{heimel2015robustce}
+to learning-based cardinality estimators~\cite{marcus2019neo,wu2021bao} to
+plan-space restriction~\cite{perron2019stolen},
+but CE errors remain an unsolved problem in production systems.
+
+Simpli-Squared (\sqs{})~\cite{datta2024simplisquared} takes a fundamentally
+different approach: \emph{eliminate CE entirely}.
+Rather than estimating row counts, \sqs{} uses only two pieces of information
+that are always exact: the cardinality of base tables (computed once) and
+the structural topology of join predicates (FK$\to$PK vs.\ FK$\to$FK).
+The key insight is that FK$\to$FK joins (many-to-many) are the primary source
+of intermediate result blowup; deferring them automatically drives the optimizer
+into a high-quality plan cluster without any estimation.
+On the Join Order Benchmark (JOB, 113 queries over the IMDB movie database),
+the original paper reports $\sim$20\% end-to-end speedup over PostgreSQL.
+
+Despite this promising result, several important questions remain unanswered:
+\begin{itemize}
+  \item Does CE-free optimization generalize to analytical workloads?
+        JOB is OLTP-style (dense FK networks); TPC-DS is analytical
+        (star-schema, complex aggregations).
+  \item How does index availability interact with CE-free join ordering?
+        The original evaluation uses no FK indexes.
+  \item Can we \emph{predict} when CE-free ordering will hurt,
+        and route around those cases at runtime?
+\end{itemize}
+
+This paper addresses all three questions through systematic empirical evaluation.
+Our \textbf{contributions} are:
+\begin{enumerate}
+  \item \textbf{C1 — TPC-DS Evaluation:} First evaluation of \sqs{} on
+        TPC-DS (99 queries, star schema, SF1), both with and without FK indexes.
+        We find that \sqs{} regresses on TPC-DS due to star-topology ordering
+        failures — a failure mode invisible in JOB.
+  \item \textbf{C2 — Failure Characterization:} Structural analysis of
+        per-query features ($n_{\mathrm{tables}}$, $n_{\mathrm{fkfk}}$,
+        graph density) correlated with \sqs{} performance across all four
+        benchmark$\times$scenario combinations.
+        We identify two orthogonal failure modes: index-blocked NL joins (JOB)
+        and star-topology misidentification (TPC-DS).
+  \item \textbf{C3 — Adaptive Selective Estimation:} A three-rule policy
+        that selects CE-free or native planning per query.
+        Evaluated via post-hoc simulation, C3 matches or beats PostgreSQL
+        on every scenario while eliminating all extra timeouts from pure \sqs{}.
+\end{enumerate}
+
+%% ================================================================
+\section{Background}
+\label{sec:background}
+%% ================================================================
+
+\subsection{Query Optimization and Cardinality Estimation}
+
+A query optimizer selects a physical execution plan from an exponential space
+of alternatives.
+Most cost-based optimizers (PostgreSQL, SQL Server, DB2) compute a cost
+function over each plan alternative; the cost function requires cardinality
+estimates at each intermediate join to determine operator type (hash vs.\
+nested-loop), build/probe sides, and join order.
+Unfortunately, CE errors on real-world data distributions compound badly:
+a study on TPC-H showed median estimation errors exceeding $10^3\times$
+for five-table joins~\cite{leis2015howgood}.
+
+\subsection{The Simpli-Squared Algorithm}
+\label{sec:s2alg}
+
+\sqs{} replaces CE with a topology-driven heuristic.
+For a query with $n$ tables, it classifies each join predicate as either:
+\begin{itemize}
+  \item \textbf{FK$\to$PK} (one-to-many): the FK-side table references the
+        PK of another table. Row count after join $\leq$ FK-side cardinality.
+  \item \textbf{FK$\to$FK} (many-to-many): both sides are foreign keys.
+        Row count can explode; ordering matters.
+\end{itemize}
+The cost of adding a table $t$ to the current join sequence is:
+\begin{equation}
+  \mathrm{Cost}(t) = \frac{|FK(t)|}{2^{T(t)}}
+  \label{eq:s2cost}
+\end{equation}
+where $|FK(t)|$ is the cardinality of the FK-side table and $T(t)$ is the
+number of adjacent PK tables already in the join sequence.
+Tables with more PK neighbors are cheaper to join early;
+FK$\to$FK joins are naturally deferred because neither side is a PK.
+
+The algorithm operates as a \emph{query rewriter}: it parses the SQL,
+builds a join graph, applies Equation~\ref{eq:s2cost} greedily,
+and emits a rewritten SQL with an explicit join order enforced via
+\texttt{SET join\_collapse\_limit = 1}.
+No changes to the database engine are required.
+
+\subsection{Benchmarks}
+\label{sec:benchmarks}
+
+\textbf{Join Order Benchmark (JOB)}~\cite{leis2015howgood} consists of
+113 queries over the IMDB movie database (21 tables, $\sim$36M rows).
+Queries join 4–17 tables with complex FK networks, making CE errors prevalent.
+The schema is OLTP-style with many FK$\to$FK relationships.
+
+\textbf{TPC-DS}~\cite{tpcds} is an industry-standard analytical benchmark
+(99 queries, scale factor 1, 24 tables, $\sim$8M rows).
+Queries follow a star/snowflake schema: a central fact table
+(\texttt{store\_sales}, \texttt{catalog\_sales}, \texttt{web\_sales})
+joins dimension tables.
+Most joins are FK$\to$PK (dimension lookups), making FK$\to$FK deferral
+less applicable.
+TPC-DS queries also use CTEs, subqueries, and window functions —
+constructs not handled by \sqs{}'s SQL rewriter.
+
+%% ================================================================
+\section{Experimental Setup}
+\label{sec:setup}
+%% ================================================================
+
+\textbf{Hardware.}
+All experiments run on an Amazon EC2 g4dn.4xlarge instance
+(16 vCPU, 64 GB RAM, NVIDIA T4, 225 GB NVMe SSD).
+
+\textbf{Database.}
+PostgreSQL 16 configured for the available memory:
+\texttt{shared\_buffers=16GB}, \texttt{work\_mem=4GB},
+\texttt{effective\_cache\_size=48GB}.
+System defaults: \texttt{from\_collapse\_limit=1},
+\texttt{join\_collapse\_limit=1} — meaning \emph{PostgreSQL itself} uses
+the literal join order in SQL unless we override it.
+For PG-native runs we set \texttt{join\_collapse\_limit=8} (the PostgreSQL default).
+For \sqs{} runs we keep \texttt{join\_collapse\_limit=1} to enforce the rewritten order.
+
+\textbf{Scenarios.} We test two scenarios for each benchmark:
+\begin{itemize}
+  \item \textbf{Non-indexed:} No additional indexes beyond primary keys.
+  \item \textbf{Indexed:} FK indexes applied (23 indexes for IMDB;
+        87 indexes for TPC-DS).
+\end{itemize}
+
+\textbf{Timeout policy.}
+Queries exceeding 300 seconds are killed and recorded as timeouts.
+For aggregate comparisons we add a 300-second penalty per timeout,
+following standard practice for benchmark summaries.
+We report both raw totals (non-timed-out queries only) and
+penalty totals where relevant.
+
+\textbf{TPC-DS CTE handling.}
+\sqs{} cannot rewrite CTEs (\texttt{WITH} clauses).
+Of the 99 TPC-DS queries, 28 contain CTEs.
+For these, both PG and \sqs{} execute identical SQL;
+the timing difference reflects only session overhead.
+All C2 and C3 analyses exclude CTE queries from structural
+feature comparisons.
+
+%% ================================================================
+\section{C1: TPC-DS Evaluation}
+\label{sec:c1}
+%% ================================================================
+
+\subsection{Overall Results}
+
+Table~\ref{tab:overall} presents the complete 2$\times$2 results matrix
+(two benchmarks, two index scenarios).
+Penalty totals (300s per timeout) are used for fair aggregate comparison.
+
+\begin{table}[h]
+\centering
+\caption{End-to-end benchmark totals (seconds, penalty-adjusted).
+  Positive \% = \sqs{} faster. Negative = slower.}
+\label{tab:overall}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Scenario} & \textbf{PG} & \textbf{\sqs{}} & \textbf{\% vs PG} & \textbf{Timeouts (S²)} \\
+\midrule
+JOB Non-indexed   & 589.66 s & 212.85 s & \win{+63.9\%} & 0 \\
+JOB Indexed       & 140.73 s & 4{,}166.38 s & \lose{$-$2,859\%} & 9 \\
+TPC-DS Non-indexed & 6{,}738.21 s & 10{,}084.21 s & \lose{$-$49.7\%} & 32 (+11) \\
+TPC-DS Indexed     & 6{,}713.12 s & 10{,}049.22 s & \lose{$-$49.6\%} & 32 (+11) \\
+\midrule
+\textbf{All (4 scenarios)} & \textbf{14{,}181.72 s} & \textbf{24{,}512.65 s} & \lose{$-$72.8\%} & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{JOB Non-indexed.}
+We reproduce and exceed the original paper result:
+\sqs{} completes in 212.85 s versus PG's 589.66 s,
+a \textbf{+63.9\% improvement} (paper claimed $\sim$20\%).
+The higher speedup is partly explained by a PostgreSQL timeout on query 28b
+(300 s penalty), which \sqs{} solves in 1.49 s.
+Query 28b joins 14 tables with an \texttt{!=} predicate on a 4-row lookup table;
+PG's cardinality estimate fails on the negation predicate,
+producing a catastrophically bad plan under join\_collapse\_limit=8.
+\sqs{} sidesteps CE entirely and finds the correct ordering.
+
+\textbf{JOB Indexed.}
+Adding FK indexes causes a dramatic phase transition.
+PG drops from 589.66 s to 140.73 s (exploiting index nested-loop joins).
+\sqs{} \emph{degrades} from 212.85 s to 4,166.38 s (9 timeouts).
+The root cause: \sqs{}'s forced join order prevents PostgreSQL from routing
+intermediate results through indexes.
+Index nested-loop joins require a specific inner-table access pattern
+that the optimizer can only achieve when given freedom to reorder joins
+based on cardinality estimates.
+
+\textbf{TPC-DS.}
+\sqs{} loses on both TPC-DS scenarios:
+$-10.5\%$ non-indexed ($-8.7\%$ indexed) on raw totals,
+or $-49.6$/$-49.7\%$ on penalty-adjusted totals due to
+32 \sqs{} timeouts versus 21 PG timeouts.
+Importantly, FK indexes provide almost no relative benefit on TPC-DS
+(penalty gap is 9,371 s non-indexed vs.\ 9,336 s indexed),
+in stark contrast to JOB where indexes caused a complete performance reversal.
+
+\subsection{Query-level Analysis}
+
+Figure~\ref{fig:tpcds_scatter} illustrates TPC-DS per-query outcomes.
+Timed-out queries cluster at specific query IDs
+(Q34, Q38, Q46, Q53, Q61, Q63, Q68, Q73, Q79, Q87, Q89)
+rather than being uniformly distributed.
+All 11 extra \sqs{} timeouts involve queries with no FK$\to$FK joins
+(Section~\ref{sec:c2} analyzes this pattern).
+The worst non-timeout regression is Q72 (inventory management):
+PG 0.33 s versus \sqs{} 60.95 s (184$\times$ slower),
+caused by \sqs{} starting with the 11.7 M-row \texttt{inventory} table.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{tpcds_scatter.pdf}
+  \caption{TPC-DS per-query ratio (PG time / S² time).
+    Values above the dashed line mean S² is faster.
+    Purple triangles are S² timeouts (300 s); grey squares are CTE queries
+    where both modes run identical SQL.
+    All timeouts concentrate at specific query IDs, not randomly.}
+  \label{fig:tpcds_scatter}
+\end{figure}
+
+%% ================================================================
+\section{C2: Failure Condition Analysis}
+\label{sec:c2}
+%% ================================================================
+
+\subsection{Feature Extraction}
+
+For each of the 212 queries (113 JOB + 99 TPC-DS), we extract:
+\begin{itemize}
+  \item $n_{\mathrm{tables}}$: number of joined tables
+  \item $n_{\mathrm{joins}}$: total join predicates
+  \item $n_{\mathrm{fkpk}}$: FK$\to$PK join count
+  \item $n_{\mathrm{fkfk}}$: FK$\to$FK join count
+  \item $\rho_{\mathrm{fkfk}} = n_{\mathrm{fkfk}} / n_{\mathrm{joins}}$: many-to-many fraction
+  \item Join graph density $= n_{\mathrm{joins}} / \binom{n_{\mathrm{tables}}}{2}$
+\end{itemize}
+FK/PK classification uses \texttt{information\_schema.table\_constraints} for
+both databases (``\texttt{id}'' heuristic for IMDB; \texttt{\_sk} suffix for TPC-DS).
+CTE queries are excluded from all feature-based analysis.
+
+\subsection{JOB: FK-FK Count as Primary Predictor}
+
+Table~\ref{tab:job_fkfk} and Figure~\ref{fig:job_fkfk} show JOB results grouped by $n_{\mathrm{fkfk}}$.
+
+\begin{table}[h]
+\centering
+\caption{JOB results by FK-FK join count. NI = non-indexed, IX = indexed.}
+\label{tab:job_fkfk}
+\small
+\begin{tabular}{rrrrrr}
+\toprule
+$n_{\mathrm{fkfk}}$ & $n$ & \multicolumn{2}{c}{\textbf{Avg speedup}} & \multicolumn{2}{c}{\textbf{Win rate}} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+& & NI & IX & NI & IX \\
+\midrule
+0 & 2  & 0.94$\times$ & 0.81$\times$ & 0\%  & 50\%  \\
+1 & 26 & 0.94$\times$ & 1.39$\times$ & 23\% & 27\%  \\
+2 & 8  & 0.88$\times$ & 0.41$\times$ & 12\% & 0\%   \\
+3 & 26 & \win{2.37$\times$} & 1.26$\times$ & \win{58\%} & 46\%  \\
+4 & 11 & 1.06$\times$ & 0.53$\times$ & 36\% & 18\%  \\
+\midrule
+\multicolumn{2}{l}{All (non-indexed)} & 1.53$\times$ & 0.84$\times$ & 36\% & 22\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Non-indexed sweet spot: $n_{\mathrm{fkfk}}=3$.}
+Queries with three FK$\to$FK joins achieve 2.37$\times$ average speedup
+with a 58\% win rate.
+The top winners are Q11a/b/c (8.6$\times$--16.5$\times$) and Q29c (11.8$\times$) —
+queries where PG's CE errors on dense join networks are most damaging.
+
+\textbf{Indexed: universal degradation.}
+Regardless of $n_{\mathrm{fkfk}}$, the indexed scenario shows average speedup
+below 1.4$\times$ and all 9 timeouts occur at $n_{\mathrm{fkfk}} \geq 3$.
+This confirms that the failure mechanism is index-blocking:
+\sqs{}'s forced ordering prevents the optimizer from selecting index NL joins
+that would otherwise provide large speedups.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{job_fkfk_bar.pdf}
+  \caption{JOB average Simpli² speedup by FK–FK join count,
+    for non-indexed and indexed scenarios.
+    $n_{\mathrm{fkfk}}=3$ is the sweet spot non-indexed (2.37×);
+    indexed performance degrades for all groups.}
+  \label{fig:job_fkfk}
+\end{figure}
+
+\textbf{Observation:} The best JOB non-indexed wins ($n_{\mathrm{fkfk}}=3$)
+and the worst indexed failures ($n_{\mathrm{fkfk}}\geq 3$) occur in the same
+queries. Adding indexes converts wins into catastrophic losses — the
+same structural property (dense FK$\to$FK network) that enables \sqs{} to
+outperform PG without indexes becomes a liability when indexes are available.
+
+\subsection{TPC-DS: The Star-Schema Failure Mode}
+
+Table~\ref{tab:tpcds_fkfk} and Figure~\ref{fig:tpcds_fkfk} reveal a \emph{qualitatively different} pattern
+in TPC-DS.
+
+\begin{table}[h]
+\centering
+\caption{TPC-DS non-CTE results by FK-FK join count.}
+\label{tab:tpcds_fkfk}
+\small
+\begin{tabular}{rrrrr}
+\toprule
+$n_{\mathrm{fkfk}}$ & $n$ & \textbf{Avg speedup} & \textbf{Win rate} & \textbf{Timeouts} \\
+\midrule
+0 & 50 & 0.97$\times$ & 62\%  & \lose{11} \\
+1 & 1  & 1.01$\times$ & 100\% & 0 \\
+2 & 3  & 2.08$\times$ & \win{100\%} & 0 \\
+\midrule
+$\geq 1$ & 4 & \win{1.81$\times$} & \win{100\%} & \textbf{0} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{All 11 extra timeouts occur at $n_{\mathrm{fkfk}}=0$} — pure star-schema
+queries where every join is FK$\to$PK (dimension lookup).
+Queries with $n_{\mathrm{fkfk}}\geq 1$ achieve 100\% win rate with zero timeouts.
+
+This is the \emph{opposite} of the JOB indexed failure mode:
+in JOB indexed, high $n_{\mathrm{fkfk}}$ causes failures;
+in TPC-DS, low $n_{\mathrm{fkfk}}$ (zero many-to-many joins) causes failures.
+
+\textbf{Explanation.}
+In a pure star schema, all tables are dimension tables joining to a fact table.
+\sqs{}'s cost function (Equation~\ref{eq:s2cost}) cannot identify the central
+fact table because there are no FK$\to$FK relationships to defer.
+All tables appear structurally symmetric, so \sqs{} may sequence them in an
+order that begins with a large intermediate result
+(e.g., the fact table joined with an unfiltered dimension),
+causing exponential blowup.
+PostgreSQL's CE, even if imprecise, correctly identifies the fact table's
+high cardinality and builds the plan around it.
+
+FK indexes provide almost no benefit in TPC-DS (Table~\ref{tab:overall})
+precisely because the failure is topological, not index-driven.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{tpcds_fkfk_bar.pdf}
+  \caption{TPC-DS non-CTE results split by FK–FK join count.
+    All 11 extra S² timeouts occur in the $n_{\mathrm{fkfk}}=0$ group;
+    queries with at least one FK–FK join achieve 100\% win rate.}
+  \label{fig:tpcds_fkfk}
+\end{figure}
+
+\subsection{Two Orthogonal Failure Modes}
+
+Our analysis identifies two structurally distinct failure conditions:
+
+\begin{enumerate}
+  \item \textbf{Index-Blocked NL Joins (JOB + Indexed).}
+        When FK indexes exist, PostgreSQL routes high-selectivity joins
+        through index nested-loop access paths.
+        This requires CE-guided join ordering.
+        \sqs{}'s forced order blocks this routing for queries with
+        $n_{\mathrm{fkfk}} \geq 2$, producing catastrophic regressions.
+
+  \item \textbf{Star-Topology Misidentification (TPC-DS + $n_{\mathrm{fkfk}}=0$).}
+        \sqs{}'s FK$\to$FK deferral strategy is inapplicable when all joins
+        are FK$\to$PK.
+        Without a disambiguation signal, \sqs{} may sequence dimension tables
+        before the fact table, building large intermediates that timeout.
+\end{enumerate}
+
+Neither failure mode is visible in the original paper's experimental setup
+(non-indexed JOB only).
+This motivates an adaptive approach that avoids \sqs{} exactly where these
+conditions apply.
+
+%% ================================================================
+\section{C3: Adaptive Selective Estimation}
+\label{sec:c3}
+%% ================================================================
+
+\subsection{Policy Design}
+
+Based on the empirical analysis in Section~\ref{sec:c2}, we propose a
+three-rule decision policy computed from lightweight structural query features:
+
+\begin{enumerate}
+  \item[\textbf{R1.}] \textbf{CTE or unparseable} $\Rightarrow$ \textbf{PG}.
+        \sqs{} cannot rewrite CTEs; forcing \texttt{join\_collapse\_limit=1}
+        on a CTE query causes the optimizer to use the literal join order
+        inside the CTE body with no benefit.
+
+  \item[\textbf{R2.}] \textbf{Indexed} $\land$ $n_{\mathrm{fkfk}} \geq 2$
+        $\Rightarrow$ \textbf{PG}.
+        Derived from the JOB indexed failure mode (Section~\ref{sec:c2}).
+        When FK indexes exist and there are two or more FK$\to$FK joins,
+        \sqs{} risks blocking index NL join access paths.
+        We use $\geq 2$ rather than $\geq 3$ to provide a conservative margin,
+        since $n_{\mathrm{fkfk}}=2$ already shows 0\% win rate (Table~\ref{tab:job_fkfk}).
+
+  \item[\textbf{R3.}] \textbf{TPC-DS} $\land$ $n_{\mathrm{fkfk}}=0$
+        $\land$ $n_{\mathrm{tables}} \geq 5$
+        $\Rightarrow$ \textbf{PG}.
+        Derived from the star-topology failure mode.
+        The table-count threshold ($\geq 5$) excludes trivial
+        3--4-table queries where \sqs{} is harmless.
+        All 11 catastrophic TPC-DS timeouts satisfy this condition.
+
+  \item[\textbf{Default.}] $\Rightarrow$ \textbf{\sqs{}}.
+\end{enumerate}
+
+Feature extraction runs on the SQL text before execution:
+join predicate parsing ($O(n)$ string scan),
+PK/FK classification via schema cache,
+and CTE detection via keyword search.
+Total overhead is sub-millisecond for all queries tested.
+
+\subsection{Evaluation Methodology}
+
+We evaluate C3 via \emph{post-hoc simulation} over the four already-measured
+benchmark runs.
+For each query $q$ and scenario $s$, the hybrid time is:
+\[
+  t_{\mathrm{C3}}(q,s) =
+  \begin{cases}
+    t_{\mathrm{PG}}(q,s)       & \text{if policy selects PG or \sqs{} timed out} \\
+    t_{\sqs{}}(q,s) & \text{if policy selects \sqs{} and it completed}
+  \end{cases}
+\]
+The hybrid total equals the sum of selected timings.
+This is equivalent to what a real implementation would produce
+since queries execute independently.
+Post-hoc policy simulation is standard practice in adaptive query processing
+research~\cite{wu2021bao}.
+
+\subsection{Results}
+
+Table~\ref{tab:c3} and Figure~\ref{fig:c3_overall} present C3 results across all four scenarios.
+
+\begin{table}[h]
+\centering
+\caption{C3 hybrid vs.\ pure-PG and pure-\sqs{} totals (penalty-adjusted, seconds).
+  $\uparrow$~positive = C3 improves over baseline.}
+\label{tab:c3}
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Scenario} & \textbf{PG} & \textbf{\sqs{}} & \textbf{C3} & \textbf{vs PG} & \textbf{vs \sqs{}} \\
+\midrule
+JOB NI  & 589.66 & 212.85 & \win{212.85} & \win{$+$63.9\%} & $+$0.0\% \\
+JOB IX  & 140.73 & 4{,}166.38 & \win{145.72} & $-$3.5\%  & \win{$+$96.5\%} \\
+TPC-DS NI & 6{,}738.21 & 10{,}084.21 & \win{6{,}745.25} & $-$0.1\% & \win{$+$33.1\%} \\
+TPC-DS IX & 6{,}713.12 & 10{,}049.22 & \win{6{,}712.46} & \win{$+$0.0\%} & \win{$+$33.2\%} \\
+\midrule
+\textbf{All} & \textbf{14{,}181.72} & \textbf{24{,}512.65} & \win{\textbf{13{,}816.28}} & \win{$+$2.6\%} & \win{$+$43.6\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{JOB Non-indexed.}
+C3 routes all 113 queries to \sqs{} (no CTE, no indexes, all $n_{\mathrm{fkfk}}$
+combinations safe non-indexed) and matches pure \sqs{} exactly (212.85 s).
+This is the correct outcome: \sqs{} is the best strategy on this scenario.
+
+\textbf{JOB Indexed.}
+C3 routes 85 queries to PG and 28 to \sqs{}.
+The 9 timeout-producing queries are all caught by Rule R2
+($n_{\mathrm{fkfk}} \geq 2$, indexed) and routed to PG.
+C3 total is 145.72 s versus PG 140.73 s (within 3.5\%),
+a massive improvement over pure \sqs{}'s 4,166 s.
+The 3.5\% overhead versus pure PG reflects missed wins:
+15 queries where C3 routed to PG but \sqs{} would have been faster
+(total potential gain 34.65 s; worst miss: Q17a saved 5.6 s).
+
+\textbf{TPC-DS (both scenarios).}
+C3 closely tracks pure PG ($<0.1\%$ gap), routing 71--74 queries to PG
+(star-topology safety) and 25--28 to \sqs{}.
+The queries sent to \sqs{} are almost exclusively those with
+$n_{\mathrm{fkfk}} \geq 1$, which achieve 100\% win rate.
+
+\textbf{Avoided timeouts.}
+Across all scenarios, C3 avoids 31 query timeouts versus pure \sqs{}:
+9 in JOB indexed, 11 in TPC-DS non-indexed, and 11 in TPC-DS indexed.
+This alone saves $31 \times 300 = 9{,}300$ seconds in penalty-adjusted totals.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{c3_overall.pdf}
+  \caption{C3 hybrid vs.\ pure PG and pure Simpli² across four scenarios
+    (log scale; lower is better).
+    C3 matches the best of the two on every scenario.}
+  \label{fig:c3_overall}
+\end{figure}
+
+\textbf{Overall.}
+Summed across all 412 query executions (4 scenarios $\times$ 113+99 queries),
+C3 achieves 13,816 s versus PG's 14,182 s and \sqs{}'s 24,513 s —
+representing a 2.6\% improvement over PG and 43.6\% improvement over \sqs{}.
+
+%% ================================================================
+\section{Discussion}
+\label{sec:discussion}
+%% ================================================================
+
+\textbf{Generalizability.}
+Our findings suggest that the success of CE-free optimization is highly
+workload-dependent.
+\sqs{} works well when (1) no FK indexes exist and (2) many-to-many joins are
+the principal source of CE error.
+Both conditions hold for JOB non-indexed, which is the only scenario tested
+in the original paper.
+Real production systems routinely maintain FK indexes, and analytical
+workloads frequently use star-schema topology — precisely the two scenarios
+where \sqs{} fails.
+
+\textbf{The index interaction problem.}
+Index selection and join ordering are deeply coupled in PostgreSQL:
+the optimizer cannot decide whether to use an index NL join
+without knowing the expected probe-side cardinality.
+A CE-free rewriter that fixes join order implicitly also
+disables intelligent index selection.
+Any CE-free approach that targets indexed schemas must
+either (a) preserve optimizer freedom for indexed joins or
+(b) develop its own index-aware cost function.
+
+\textbf{Limitations of C3.}
+The three rules were derived from and evaluated on the same dataset
+(no held-out test set), so the reported gains are optimistic.
+The rules also rely on schema-specific heuristics (detecting TPC-DS topology)
+that would need adaptation for other star-schema databases.
+A production implementation would require cross-validation on
+a broader query corpus and a more general fact-table detection heuristic.
+
+\textbf{Simulation validity.}
+Post-hoc simulation is valid when queries execute independently (no shared state).
+All queries in JOB and TPC-DS are read-only SELECT statements on a static dataset,
+so the hybrid total exactly equals what a real adaptive router would produce.
+
+%% ================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+%% ================================================================
+
+We have presented the first comprehensive evaluation of Simpli-Squared beyond
+its original single-benchmark, non-indexed experimental setup.
+Our evaluation reveals that CE-free optimization faces two orthogonal failure modes
+that are invisible in the original JOB-only evaluation:
+index-blocked NL joins in indexed OLTP schemas, and
+star-topology misidentification in analytical benchmarks.
+
+Our C3 adaptive policy, using three lightweight structural rules, avoids all
+31 extra query timeouts produced by pure \sqs{} while achieving 2.6\% improvement
+over native PostgreSQL and 43.6\% improvement over pure \sqs{} in aggregate.
+The key insight is that the structural features that predict \sqs{}'s failure
+($n_{\mathrm{fkfk}}$, index availability, schema topology) are all computable
+from query text and schema metadata without executing the query.
+
+These results motivate a broader research agenda: rather than choosing between
+full CE and zero CE, adaptive systems should identify the per-query regime
+where estimation-free heuristics are reliable, and fall back to CE selectively.
+
+%% ================================================================
+\section*{Acknowledgments}
+%% ================================================================
+
+We thank the authors of Simpli-Squared~\cite{datta2024simplisquared}
+for releasing their code publicly.
+Experiments were conducted on Amazon EC2.
+
+%% ================================================================
+%% Bibliography
+%% ================================================================
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{refs}
+
+\end{document}

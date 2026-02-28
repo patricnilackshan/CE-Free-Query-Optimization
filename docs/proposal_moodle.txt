@@ -1,0 +1,22 @@
+Simpli-Squared: Optimizing Without Cardinality Estimates
+Asoke Datta, Brian Tsan, Yesdaulet Izenov, Florin Rusu — SiMoD Workshop @ ACM SIGMOD 2024
+
+Query optimizers in relational databases decide in what order to join tables. To do this, they estimate how many rows each intermediate step will produce, called cardinality estimation (CE). These estimates are notoriously inaccurate for complex multi-join queries, often producing catastrophically slow query plans.
+
+Simpli-Squared proposes abandoning CE entirely. It uses only two inputs: actual table sizes and whether each join connects a foreign key to a primary key (1-to-many) or two foreign keys (many-to-many). Using the formula Cost = |FK| / 2^T, it avoids many-to-many joins early, naturally landing in high-quality join order clusters. It operates as a query rewriter, so no database engine modification is required.
+
+On the Join Order Benchmark (JOB, 113 queries on the IMDB movie database), the paper reports Simpli-Squared completes in ~285s versus PostgreSQL's ~350s, approximately 20% faster. We independently reproduced this result: Simpli-Squared 212.85s vs PostgreSQL 289.66s (+26.5% speedup) on the non-indexed setting, confirming the paper's core claim.
+
+The original paper leaves three concrete gaps open, which we address:
+
+C1. TPC-DS Evaluation
+The paper exclusively tests on JOB (IMDB data, OLTP-style joins). TPC-DS is the industry-standard analytical benchmark, 99 queries with star-schema joins, aggregations, and CTEs. No prior work has evaluated Simpli-Squared on TPC-DS. Running this will reveal whether CE-free join ordering generalises to data warehouse workloads or is specific to the JOB domain.
+
+C2. Characterising When CE-Free Fails
+Our preliminary results show Simpli-Squared's advantage reverses dramatically when FK indexes are present: it goes from +26.5% faster to 10 times slower than native PostgreSQL. Combined with TPC-DS results, we will systematically identify the query and database patterns (index availability, join graph structure, unavoidable many-to-many joins) where CE-free ordering breaks down, producing the first empirical map of Simpli-Squared's failure conditions.
+
+C3. Adaptive Selective Estimation Framework
+Building on C2, we propose a lightweight switching mechanism: use Simpli-Squared as the default, but selectively trigger CE when the query exhibits high-risk patterns, such as unavoidable many-to-many joins, dense join graph cycles, or indexed operator choices requiring cardinality information. This hybrid approach aims to combine the robustness of CE-free ordering with the precision of CE exactly where it matters. We implement and evaluate this on both JOB and TPC-DS.
+
+Expected Outcomes:
+TPC-DS will expose the limits of the heuristic FK detection in the original code. C2 will produce a clear characterisation of when CE-free methods are safe to apply. C3 will show whether a simple switching rule recovers performance in the failure cases without sacrificing the gains where CE-free already wins.

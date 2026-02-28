@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>DB Internals — Group Discussion Summary</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #f0f2f5;
+      color: #1a1a2e;
+      padding: 40px 20px;
+    }
+
+    .page {
+      max-width: 820px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.12);
+    }
+
+    /* ── Header ── */
+    .header {
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      color: white;
+      padding: 40px 48px 32px;
+    }
+
+    .header .badge {
+      display: inline-block;
+      background: rgba(255,255,255,0.15);
+      border: 1px solid rgba(255,255,255,0.3);
+      color: #e0e0e0;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      padding: 4px 12px;
+      border-radius: 20px;
+      margin-bottom: 16px;
+    }
+
+    .header h1 {
+      font-size: 26px;
+      font-weight: 700;
+      line-height: 1.3;
+      margin-bottom: 8px;
+    }
+
+    .header .subtitle {
+      font-size: 14px;
+      color: #a0b4cc;
+      font-weight: 400;
+    }
+
+    .header .meta {
+      margin-top: 20px;
+      display: flex;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+
+    .meta-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .meta-item .label {
+      font-size: 10px;
+      color: #7090b0;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      font-weight: 600;
+    }
+
+    .meta-item .value {
+      font-size: 13px;
+      color: #c8d8e8;
+      font-weight: 500;
+    }
+
+    /* ── Body ── */
+    .body { padding: 40px 48px; }
+
+    /* ── Section ── */
+    .section { margin-bottom: 36px; }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid #f0f0f0;
+    }
+
+    .section-number {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #0f3460;
+      color: white;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .section-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #0f3460;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+    }
+
+    /* ── Cards ── */
+    .cards { display: flex; flex-direction: column; gap: 12px; }
+
+    .card {
+      border-radius: 10px;
+      padding: 16px 20px;
+      border-left: 4px solid;
+    }
+
+    .card.dropped {
+      background: #fff5f5;
+      border-color: #e53e3e;
+    }
+
+    .card.selected {
+      background: #f0fff4;
+      border-color: #38a169;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 12px;
+      letter-spacing: 0.5px;
+    }
+
+    .tag.drop { background: #fed7d7; color: #c53030; }
+    .tag.pick { background: #c6f6d5; color: #276749; }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #1a1a2e;
+    }
+
+    .card-body {
+      font-size: 13px;
+      color: #4a5568;
+      line-height: 1.6;
+    }
+
+    .card-body .reason {
+      display: flex;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .card-body .reason::before {
+      content: '→';
+      color: #718096;
+      flex-shrink: 0;
+    }
+
+    /* ── Paper Box ── */
+    .paper-box {
+      background: #f7faff;
+      border: 1px solid #c3d8f0;
+      border-radius: 12px;
+      padding: 20px 24px;
+      margin-bottom: 16px;
+    }
+
+    .paper-box .paper-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #0f3460;
+      margin-bottom: 10px;
+    }
+
+    .paper-meta-grid {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 4px 16px;
+      font-size: 13px;
+    }
+
+    .paper-meta-grid .key {
+      color: #718096;
+      font-weight: 600;
+    }
+
+    .paper-meta-grid .val {
+      color: #2d3748;
+    }
+
+    .paper-meta-grid .val a {
+      color: #0f3460;
+      text-decoration: none;
+      font-family: monospace;
+      font-size: 12px;
+    }
+
+    /* ── Insight Box ── */
+    .insight {
+      background: #fffbeb;
+      border: 1px solid #f6c144;
+      border-radius: 10px;
+      padding: 16px 20px;
+      font-size: 13px;
+      color: #7b5e00;
+      margin-top: 14px;
+      line-height: 1.6;
+    }
+
+    .insight strong { color: #5c4200; }
+
+    /* ── Stat Row ── */
+    .stat-row {
+      display: flex;
+      gap: 12px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+
+    .stat-chip {
+      background: #edf2f7;
+      border-radius: 8px;
+      padding: 10px 16px;
+      text-align: center;
+      flex: 1;
+      min-width: 130px;
+    }
+
+    .stat-chip .num {
+      font-size: 20px;
+      font-weight: 800;
+      color: #0f3460;
+    }
+
+    .stat-chip .label {
+      font-size: 11px;
+      color: #718096;
+      margin-top: 2px;
+    }
+
+    .stat-chip.green .num { color: #276749; }
+    .stat-chip.red   .num { color: #c53030; }
+
+    /* ── Author Papers ── */
+    .author-paper {
+      display: flex;
+      gap: 14px;
+      padding: 14px 0;
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    .author-paper:last-child { border-bottom: none; }
+
+    .author-paper .year-badge {
+      background: #0f3460;
+      color: white;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 12px;
+      height: fit-content;
+      white-space: nowrap;
+      margin-top: 2px;
+    }
+
+    .author-paper .content { flex: 1; }
+
+    .author-paper .paper-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: #1a1a2e;
+      margin-bottom: 4px;
+    }
+
+    .author-paper .detail {
+      font-size: 12px;
+      color: #718096;
+      line-height: 1.5;
+    }
+
+    .different-tag {
+      display: inline-block;
+      background: #ebf8ff;
+      color: #2b6cb0;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 10px;
+      margin-top: 4px;
+      letter-spacing: 0.3px;
+    }
+
+    /* ── Novelty Items ── */
+    .novelty-item {
+      background: #f7faff;
+      border: 1px solid #bee3f8;
+      border-radius: 12px;
+      padding: 18px 20px;
+      margin-bottom: 12px;
+    }
+
+    .novelty-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .novelty-number {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: #0f3460;
+      color: white;
+      font-size: 15px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .novelty-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #0f3460;
+    }
+
+    .novelty-body {
+      font-size: 13px;
+      color: #4a5568;
+      line-height: 1.6;
+    }
+
+    .novelty-body .row {
+      display: flex;
+      gap: 8px;
+      margin-top: 5px;
+    }
+
+    .novelty-body .row::before {
+      content: '→';
+      color: #718096;
+      flex-shrink: 0;
+    }
+
+    .confirmed {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #c6f6d5;
+      color: #276749;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 10px;
+      margin-top: 8px;
+    }
+
+    /* ── Summary Box ── */
+    .summary-box {
+      background: linear-gradient(135deg, #0f3460, #16213e);
+      color: white;
+      border-radius: 12px;
+      padding: 22px 24px;
+      font-size: 14px;
+      line-height: 1.7;
+      margin-top: 8px;
+    }
+
+    .summary-box strong {
+      color: #90cdf4;
+    }
+
+    /* ── Action Box ── */
+    .action-box {
+      background: #fffbeb;
+      border: 2px solid #f6c144;
+      border-radius: 12px;
+      padding: 18px 22px;
+    }
+
+    .action-box .action-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #7b5e00;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 10px;
+    }
+
+    .action-item {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 8px;
+      font-size: 13px;
+      color: #4a5568;
+      align-items: flex-start;
+    }
+
+    .action-item .bullet {
+      background: #f6c144;
+      color: #7b5e00;
+      font-weight: 800;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 8px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    /* ── Footer ── */
+    .footer {
+      background: #f7faff;
+      border-top: 1px solid #e2e8f0;
+      padding: 20px 48px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #718096;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* ── Print ── */
+    @media print {
+      body { background: white; padding: 0; }
+      .page { box-shadow: none; border-radius: 0; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="badge">DB Internals Module &nbsp;·&nbsp; 8th Semester &nbsp;·&nbsp; University of Moratuwa</div>
+    <h1>Group Discussion Summary<br>& Project Proposal Brief</h1>
+    <p class="subtitle">Research findings before finalizing the 500-word Moodle proposal</p>
+    <div class="meta">
+      <div class="meta-item">
+        <span class="label">Date</span>
+        <span class="value">February 2026</span>
+      </div>
+      <div class="meta-item">
+        <span class="label">Group Size</span>
+        <span class="value">5 Members</span>
+      </div>
+      <div class="meta-item">
+        <span class="label">Timeline</span>
+        <span class="value">8 Weeks</span>
+      </div>
+      <div class="meta-item">
+        <span class="label">Submissions</span>
+        <span class="value">Proposal · Presentation · Draft Paper</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- BODY -->
+  <div class="body">
+
+    <!-- SECTION 1: Papers We Considered -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-number">1</div>
+        <div class="section-title">Papers We Searched &amp; Why We Dropped Them</div>
+      </div>
+      <p style="font-size:13px;color:#718096;margin-bottom:14px;">
+        We searched across SIGMOD, VLDB, and IEEE papers from 2022–2024 before settling on our topic.
+        Here is what we considered and why each was rejected.
+      </p>
+      <div class="cards">
+
+        <div class="card dropped">
+          <div class="card-header">
+            <span class="tag drop">DROPPED</span>
+            <span class="card-title">Learned Bloom Filters — Adaptive Version</span>
+          </div>
+          <div class="card-body">
+            Use ML to reduce false positives in RocksDB / LSM-tree databases.
+            <div class="reason">Already fully done: "Adaptive LBF under Incremental Workloads" (ACM 2020), Ada-BF (NeurIPS 2020), and "Learned LSM-trees" (arXiv 2025) covers RocksDB integration too. Every angle is occupied.</div>
+          </div>
+        </div>
+
+        <div class="card dropped">
+          <div class="card-header">
+            <span class="tag drop">DROPPED</span>
+            <span class="card-title">GPU-Accelerated Hash Join</span>
+          </div>
+          <div class="card-body">
+            Perfect match for our RTX 4070Ti hardware.
+            <div class="reason">Requires raw CUDA programming from scratch. 8 weeks too tight. Triton Join (SIGMOD 2022) and Distributed GPU Joins (PACMMOD 2023) already cover this space. Too risky without CUDA experience.</div>
+          </div>
+        </div>
+
+        <div class="card dropped">
+          <div class="card-header">
+            <span class="tag drop">DROPPED</span>
+            <span class="card-title">LSM-Tree Compaction Optimization</span>
+          </div>
+          <div class="card-body">
+            Solid topic using RocksDB.
+            <div class="reason">Dostoevsky (SIGMOD 2018) already covers the main space-time tradeoffs. Follow-up papers from 2021–2023 are very close to what we would propose. Improvement space is thin.</div>
+          </div>
+        </div>
+
+        <div class="card selected">
+          <div class="card-header">
+            <span class="tag pick">SELECTED ✓</span>
+            <span class="card-title">Simpli-Squared — SIGMOD 2024</span>
+          </div>
+          <div class="card-body">
+            Most recent paper, working GitHub repo exists, gaps are confirmed open, and we already have the PDF.
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- SECTION 2: The Paper -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-number">2</div>
+        <div class="section-title">The Paper — What Simpli-Squared Does</div>
+      </div>
+
+      <div class="paper-box">
+        <div class="paper-title">"Simpli-Squared: Optimizing Without Cardinality Estimates"</div>
+        <div class="paper-meta-grid">
+          <span class="key">Venue</span>   <span class="val">SiMoD Workshop @ SIGMOD 2024</span>
+          <span class="key">Authors</span> <span class="val">Asoke Datta, Brian Tsan, Yesdaulet Izenov, Florin Rusu — UC Merced</span>
+          <span class="key">DOI</span>     <span class="val"><a href="https://dl.acm.org/doi/10.1145/3663351.3663879">dl.acm.org/doi/10.1145/3663351.3663879</a></span>
+          <span class="key">GitHub</span>  <span class="val"><a href="https://github.com/Asoke26/Simpli-Squared">github.com/Asoke26/Simpli-Squared</a></span>
+        </div>
+      </div>
+
+      <p style="font-size:13px;color:#4a5568;line-height:1.7;margin-bottom:12px;">
+        When executing a multi-table SQL query, the database must decide <strong>join order</strong> —
+        which tables to join first. Traditional optimizers use <strong>cardinality estimates</strong>
+        (predictions of intermediate row counts). These are often wildly wrong because they assume
+        uniform data distribution and attribute independence — assumptions real data violates constantly.
+      </p>
+      <p style="font-size:13px;color:#4a5568;line-height:1.7;margin-bottom:12px;">
+        <strong>Simpli-Squared's answer:</strong> skip all estimates. Use only two inputs:
+        raw table sizes (actual row counts) and join type (1-to-many vs many-to-many).
+        The algorithm avoids many-to-many FK/FK joins first — structurally landing in the
+        "good plan cluster" without any statistical machinery.
+      </p>
+
+      <div class="stat-row">
+        <div class="stat-chip red">
+          <div class="num">350s</div>
+          <div class="label">PostgreSQL native (full CE)</div>
+        </div>
+        <div class="stat-chip green">
+          <div class="num">285s</div>
+          <div class="label">Simpli² — zero estimates</div>
+        </div>
+        <div class="stat-chip">
+          <div class="num">113</div>
+          <div class="label">queries tested (JOB/IMDB)</div>
+        </div>
+        <div class="stat-chip">
+          <div class="num">4</div>
+          <div class="label">databases compared</div>
+        </div>
+      </div>
+
+      <div class="insight">
+        <strong>Key insight:</strong> Simpli² outperforms PostgreSQL's full cardinality estimation
+        by ~20% using nothing but table sizes and schema structure. The algorithm costs near-zero
+        to compute and requires no statistics to maintain.
+      </div>
+    </div>
+
+    <!-- SECTION 3: Same Authors -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-number">3</div>
+        <div class="section-title">What the Same Authors Published After</div>
+      </div>
+      <p style="font-size:13px;color:#718096;margin-bottom:14px;">
+        We tracked every paper from the UC Merced group (Datta, Rusu et al.) to confirm
+        our improvements are not already covered by them.
+      </p>
+
+      <div class="author-paper">
+        <span class="year-badge">2023</span>
+        <div class="content">
+          <div class="paper-name">"Analyzing Query Optimizer Performance in the Presence and Absence of Cardinality Estimates"</div>
+          <div class="detail">
+            arXiv November 2023 · Same benchmark (JOB/IMDB only) · Same databases · Extended CE comparison study.
+            No new benchmarks. No cost formula analysis. No thread scaling.
+          </div>
+        </div>
+      </div>
+
+      <div class="author-paper">
+        <span class="year-badge">Jan 2025</span>
+        <div class="content">
+          <div class="paper-name">PLANSIEVE: Real-time Suboptimal Query Plan Detection Through Incremental Refinements</div>
+          <div class="detail">
+            arXiv January 2025 · From same group (Datta, Rusu et al.) · Uses JOB-LIGHT-SCALE and
+            STATS-CEB-SCALE · <strong>NOT TPC-DS. NOT TPC-H.</strong>
+          </div>
+          <div class="different-tag">DIFFERENT PROBLEM — Not a competitor</div>
+          <div class="detail" style="margin-top:6px;">
+            Simpli² asks: <em>"How do I order joins without statistics?"</em><br>
+            PLANSIEVE asks: <em>"Is this plan suboptimal? Detect it in real-time."</em><br>
+            These are separate problems. PLANSIEVE does NOT improve Simpli²'s join ordering.
+          </div>
+        </div>
+      </div>
+
+      <div class="author-paper">
+        <span class="year-badge">Feb 2025</span>
+        <div class="content">
+          <div class="paper-name">PhD Dissertation — "Impact of Cardinality Estimation on Query Optimization" (Asoke Datta)</div>
+          <div class="detail">
+            UC Merced · Full thesis covering Simpli² + PLANSIEVE together ·
+            Benchmarks: JOB, JOB-LIGHT-SCALE, STATS-CEB-SCALE
+          </div>
+          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">
+            <span style="background:#fed7d7;color:#c53030;font-size:11px;font-weight:700;padding:2px 9px;border-radius:10px;">TPC-DS: NOT tested</span>
+            <span style="background:#fed7d7;color:#c53030;font-size:11px;font-weight:700;padding:2px 9px;border-radius:10px;">TPC-H: NOT tested</span>
+            <span style="background:#fed7d7;color:#c53030;font-size:11px;font-weight:700;padding:2px 9px;border-radius:10px;">Cost formula: NOT explored</span>
+            <span style="background:#fed7d7;color:#c53030;font-size:11px;font-weight:700;padding:2px 9px;border-radius:10px;">Thread scaling beyond 5: NOT done</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- SECTION 4: Our Novelty -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-number">4</div>
+        <div class="section-title">Our Exact Novelty — What No Paper Has Done</div>
+      </div>
+      <p style="font-size:13px;color:#718096;margin-bottom:14px;">
+        Each gap below was confirmed via targeted web search across ACM DL, arXiv, and Google Scholar.
+      </p>
+
+      <div class="novelty-item">
+        <div class="novelty-header">
+          <div class="novelty-number">1</div>
+          <div class="novelty-title">TPC-DS Evaluation of Simpli-Squared</div>
+        </div>
+        <div class="novelty-body">
+          <div class="row">Original paper uses JOB/IMDB only — a movie database with high skew and correlation, specifically designed to challenge cardinality estimators.</div>
+          <div class="row">TPC-DS is the industry-standard data warehouse benchmark with 99 queries, star/snowflake schema, and different data characteristics.</div>
+          <div class="row">Does Simpli² still beat PostgreSQL's CE-based optimizer when data is less skewed? Nobody has answered this.</div>
+          <span class="confirmed">✓ CONFIRMED OPEN — No paper exists</span>
+        </div>
+      </div>
+
+      <div class="novelty-item">
+        <div class="novelty-header">
+          <div class="novelty-number">2</div>
+          <div class="novelty-title">Cost Formula Variant Analysis</div>
+        </div>
+        <div class="novelty-body">
+          <div class="row">The original indexed formula is Cost = |FK| / 2^T. The paper provides zero justification for using 2^T. No alternatives are tested.</div>
+          <div class="row">We test five variants: 2^T (original), T (linear), T² (quadratic), e^T (natural exponential), and 1/T (inverse).</div>
+          <div class="row">Which formula performs best on JOB vs TPC-DS? This question has never been asked in any published paper.</div>
+          <span class="confirmed">✓ CONFIRMED OPEN — Never explored</span>
+        </div>
+      </div>
+
+      <div class="novelty-item">
+        <div class="novelty-header">
+          <div class="novelty-number">3</div>
+          <div class="novelty-title">Complete Thread Scaling Study (1 → 20 Threads)</div>
+        </div>
+        <div class="novelty-body">
+          <div class="row">Original paper tested only 1 to 5 threads on a 28-core server and claimed diminishing returns beyond 5 — but never showed the actual data to prove it.</div>
+          <div class="row">Our i7 14th gen supports up to 20 parallel threads — we produce the full scaling curve they never published.</div>
+          <div class="row">Does Simpli² benefit differently from parallelism than PostgreSQL native? That analysis does not exist.</div>
+          <span class="confirmed">✓ CONFIRMED OPEN — Data never collected</span>
+        </div>
+      </div>
+
+      <div class="summary-box">
+        <strong>In one sentence:</strong> We extend a SIGMOD 2024 paper to industry-standard benchmarks
+        and perform cost formula analysis that the original authors explicitly left open —
+        confirmed by searching every paper the same research group has ever published.
+      </div>
+    </div>
+
+    <!-- SECTION 5: Action Items -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-number">5</div>
+        <div class="section-title">Action Items Before Proposal Submission</div>
+      </div>
+      <div class="action-box">
+        <div class="action-title">⚡ Urgent — First Come First Served</div>
+        <div class="action-item">
+          <span class="bullet">1</span>
+          <span>Post on the Moodle discussion forum NOW to claim the topic. Write: <em>"Group [X] — Simpli-Squared extension: TPC-DS evaluation and cost formula analysis (SIGMOD SiMoD 2024)"</em></span>
+        </div>
+        <div class="action-item">
+          <span class="bullet">2</span>
+          <span>Meet as a group to agree on the topic and divide proposal writing (500 words max on Moodle).</span>
+        </div>
+        <div class="action-item">
+          <span class="bullet">3</span>
+          <span>Assign roles: PostgreSQL setup, TPC-DS setup, code extension, experiments, paper writing.</span>
+        </div>
+        <div class="action-item">
+          <span class="bullet">4</span>
+          <span>Begin bi-weekly journal entries from Week 1 as required by the module.</span>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /body -->
+
+  <!-- FOOTER -->
+  <div class="footer">
+    <span>DB Internals Module &nbsp;·&nbsp; University of Moratuwa &nbsp;·&nbsp; 2026</span>
+    <span>Base paper: Simpli-Squared, SIGMOD SiMoD 2024 &nbsp;·&nbsp; github.com/Asoke26/Simpli-Squared</span>
+  </div>
+
+</div>
+</body>
+</html>

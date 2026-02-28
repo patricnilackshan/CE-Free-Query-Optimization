@@ -1,0 +1,35 @@
+# ── Large data files (download separately — see README) ──────────
+imdb/*.csv
+imdb/imdb.tgz
+tpcds-data/
+
+# ── Python ────────────────────────────────────────────────────────
+__pycache__/
+*.pyc
+*.pyo
+.ipynb_checkpoints/
+
+# ── LaTeX build artefacts ─────────────────────────────────────────
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.bbl
+paper/*.blg
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.synctex.gz
+paper/*.pdf
+
+# Keep the figures we generate
+!paper/figures/*.pdf
+
+# ── Editor / OS ───────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# ── Logs (keep CSVs and HTML, exclude raw logs) ───────────────────
+results/*.log

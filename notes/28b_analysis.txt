@@ -1,0 +1,35 @@
+                                                                                            
+● Interesting — 28b ran successfully and returned 148 rows (same result as Simpli²). Here's what
+   this tells us:                                                                               
+                                                                
+  Why 28b failed in the benchmark but works directly                                            
+                                                                                              
+  ┌──────────────────────────────────────────────────────────┬────────────────────────┐         
+  │                        Condition                         │         Result         │         
+  ├──────────────────────────────────────────────────────────┼────────────────────────┤
+  │ Benchmark (native mode) — join_collapse_limit = 8        │ FAILED (timeout >300s) │         
+  ├──────────────────────────────────────────────────────────┼────────────────────────┤       
+  │ Direct psql run — system default join_collapse_limit = 1 │ Works fine, 148 rows   │
+  ├──────────────────────────────────────────────────────────┼────────────────────────┤
+  │ Simpli² rewritten query — forced explicit order          │ 1.49s, 148 rows        │
+  └──────────────────────────────────────────────────────────┴────────────────────────┘
+
+  The culprit is join_collapse_limit = 8. When it's set to 8, PostgreSQL is allowed to search
+  through and reorder up to 8 tables' worth of join combinations. For 28b's 14 tables, it tries
+  many combinations, uses its cardinality estimates to pick the "best" one — and picks a
+  catastrophically bad plan because of the != predicate estimation failure.
+
+  When join_collapse_limit = 1 (our system default after restart), PostgreSQL is not allowed to
+  reorder anything — it just executes the query in the order written in the SQL file, which
+  happens to be acceptable.
+
+  Simpli² rewrites the SQL with a specifically chosen good order — so it's essentially
+  join_collapse_limit = 1 but with a smarter ordering than the original SQL.
+
+  This is actually a stronger paper point
+
+  "Query 28b demonstrates that PostgreSQL's join reordering logic — when given freedom to search
+   (collapse_limit=8) — can actively hurt performance. The optimizer's own search, guided by
+  flawed cardinality estimates, found a worse plan than simply executing the query as-written.
+  Simpli-Squared, by imposing a principled estimation-free order, achieved 1.49s — 200× faster
+  than the optimizer's chosen plan."
