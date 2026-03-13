@@ -35,9 +35,10 @@ DB_CONFIG = {
     "port": 5432,
 }
 
-JOB_QUERY_DIR = "/home/ubuntu/DB Project/Simpli-Squared/join-order-benchmark"
-SIMPLI2_QUERY_DIR = "/home/ubuntu/DB Project/Simpli-Squared/output-queries"
-RESULTS_DIR = "/home/ubuntu/DB Project/results"
+BASE = os.environ.get("DBPROJ_ROOT", "/home/ubuntu/DB Project")
+JOB_QUERY_DIR = os.path.join(BASE, "Simpli-Squared/join-order-benchmark")
+SIMPLI2_QUERY_DIR = os.path.join(BASE, "Simpli-Squared/output-queries")
+RESULTS_DIR = os.path.join(BASE, "results")
 
 # All 113 JOB query files (same order as original repo)
 FILES = [
@@ -111,7 +112,8 @@ def main():
     global LOG
     os.makedirs(RESULTS_DIR, exist_ok=True)
     scenario = sys.argv[1] if len(sys.argv) > 1 else "nonindexed"
-    LOG = Logger(os.path.join(RESULTS_DIR, f"benchmark_{scenario}.log"))
+    os.makedirs(os.path.join(RESULTS_DIR, "logs"), exist_ok=True)
+    LOG = Logger(os.path.join(RESULTS_DIR, "logs", f"benchmark_{scenario}.log"))
 
     LOG.write("Connecting to PostgreSQL...\n")
     conn = psycopg2.connect(**DB_CONFIG)

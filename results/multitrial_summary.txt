@@ -1,0 +1,39 @@
+MULTI-TRIAL vs SINGLE-TRIAL VARIANCE SUMMARY
+============================================================
+
+
+  job-nonindexed: 204 multitrial, 22 single-only, 0 failed → /home/ubuntu/DB Project/results/job_results_nonindexed_unified.csv
+  Variance for job-nonindexed:
+  n_overlap = 203 (queries with both single+multi)
+  Stable queries (0.5× ≤ ratio ≤ 2×): n=94
+    mean ratio = 0.997
+    median ratio = 0.942
+    mean abs deviation = 24.0%
+  High-variance outliers (ratio outside [0.5, 2]): n=109
+
+  job-indexed: 190 multitrial, 27 single-only, 9 failed → /home/ubuntu/DB Project/results/job_results_indexed_unified.csv
+  Variance for job-indexed:
+  n_overlap = 190 (queries with both single+multi)
+  Stable queries (0.5× ≤ ratio ≤ 2×): n=190
+    mean ratio = 1.008
+    median ratio = 1.007
+    mean abs deviation = 4.4%
+  High-variance outliers (ratio outside [0.5, 2]): n=0
+
+  tpcds-nonindexed: 128 multitrial, 17 single-only, 53 failed → /home/ubuntu/DB Project/results/tpcds_results_nonindexed_unified.csv
+  Variance for tpcds-nonindexed:
+  n_overlap = 128 (queries with both single+multi)
+  Stable queries (0.5× ≤ ratio ≤ 2×): n=110
+    mean ratio = 0.934
+    median ratio = 0.975
+    mean abs deviation = 9.9%
+  High-variance outliers (ratio outside [0.5, 2]): n=18
+
+  tpcds-indexed: 128 multitrial, 17 single-only, 53 failed → /home/ubuntu/DB Project/results/tpcds_results_indexed_unified.csv
+  Variance for tpcds-indexed:
+  n_overlap = 128 (queries with both single+multi)
+  Stable queries (0.5× ≤ ratio ≤ 2×): n=128
+    mean ratio = 0.993
+    median ratio = 0.996
+    mean abs deviation = 2.3%
+  High-variance outliers (ratio outside [0.5, 2]): n=0

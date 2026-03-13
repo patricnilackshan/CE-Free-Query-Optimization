@@ -32,4 +32,4 @@ Thumbs.db
 .idea/
 
 # ── Logs (keep CSVs and HTML, exclude raw logs) ───────────────────
-results/*.log
+results/logs/

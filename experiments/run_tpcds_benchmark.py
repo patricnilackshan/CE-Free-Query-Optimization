@@ -32,9 +32,10 @@ DB_CONFIG = {
     "host": "localhost", "port": 5432,
 }
 
-QUERY_DIR         = "/home/ubuntu/DB Project/tpcds/queries"
-SIMPLI2_QUERY_DIR = "/home/ubuntu/DB Project/tpcds/output-queries"
-RESULTS_DIR       = "/home/ubuntu/DB Project/results"
+BASE              = os.environ.get("DBPROJ_ROOT", "/home/ubuntu/DB Project")
+QUERY_DIR         = os.path.join(BASE, "tpcds/queries")
+SIMPLI2_QUERY_DIR = os.path.join(BASE, "tpcds/output-queries")
+RESULTS_DIR       = os.path.join(BASE, "results")
 
 QUERY_TIMEOUT_SEC = 300  # 5 min per query max
 
@@ -103,7 +104,8 @@ def main():
         sys.exit(1)
 
     os.makedirs(RESULTS_DIR, exist_ok=True)
-    log_path = os.path.join(RESULTS_DIR, f"tpcds_benchmark_{scenario}.log")
+    os.makedirs(os.path.join(RESULTS_DIR, "logs"), exist_ok=True)
+    log_path = os.path.join(RESULTS_DIR, "logs", f"tpcds_benchmark_{scenario}.log")
     LOG = Logger(log_path)
 
     LOG.write(f"TPC-DS Benchmark — scenario: {scenario}\n")

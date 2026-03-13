@@ -23,7 +23,7 @@ Usage:
 import os, re, csv, psycopg2
 from collections import defaultdict
 
-BASE        = "/home/ubuntu/DB Project"
+BASE        = os.environ.get("DBPROJ_ROOT", "/home/ubuntu/DB Project")
 JOB_DIR     = os.path.join(BASE, "Simpli-Squared/join-order-benchmark")
 TPCDS_DIR   = os.path.join(BASE, "tpcds/queries")
 RESULTS_DIR = os.path.join(BASE, "results")
