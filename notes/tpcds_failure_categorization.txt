@@ -1,0 +1,52 @@
+TPC-DS Simpli² FAILURE CATEGORIZATION
+======================================================================
+
+For each query where Simpli² 'timed out' in the original benchmark,
+we categorize the actual failure mode by attempting EXPLAIN on the
+rewritten SQL. The benchmark's try/except wrapper conflates parse
+errors and execution timeouts as the same 'FAILED/TIMEOUT' outcome.
+
+  qid  category              detail / top-line cost
+----------------------------------------------------------------------
+  Q12  PARSE_ERROR             syntax error at or near "days"
+  Q16  PARSE_ERROR             syntax error at or near "days"
+  Q20  PARSE_ERROR             syntax error at or near "days"
+  Q21  PARSE_ERROR             syntax error at or near "days"
+  Q32  PARSE_ERROR             syntax error at or near "days"
+  Q34  PARSE_ERROR             syntax error at or near "from"
+  Q36  PLAN_ERROR              column "lochierarchy" does not exist
+  Q37  PARSE_ERROR             syntax error at or near "days"
+  Q38  PARSE_ERROR             syntax error at or near "from"
+  Q40  PARSE_ERROR             syntax error at or near "days"
+  Q46  PARSE_ERROR             syntax error at or near "from"
+  Q53  PLAN_ERROR              column "ss_sales_price" does not exist
+  Q61  PLAN_ERROR              column "c_customer_sk" does not exist
+  Q63  PLAN_ERROR              column "ss_sales_price" does not exist
+  Q68  PARSE_ERROR             syntax error at or near "from"
+  Q70  PLAN_ERROR              column "lochierarchy" does not exist
+  Q73  PARSE_ERROR             syntax error at or near "from"
+  Q79  PARSE_ERROR             syntax error at or near "from"
+  Q82  PARSE_ERROR             syntax error at or near "days"
+  Q86  PLAN_ERROR              column "lochierarchy" does not exist
+  Q87  PARSE_ERROR             syntax error at or near "from"
+  Q89  PARSE_ERROR             syntax error at or near "i_category"
+  Q92  PARSE_ERROR             syntax error at or near "days"
+  Q94  PARSE_ERROR             syntax error at or near "days"
+  Q98  PARSE_ERROR             syntax error at or near "days"
+
+Summary:
+  PARSE_ERROR             19
+  PLAN_ERROR               6
+  TOTAL                   25
+
+Implications:
+  PARSE_ERROR queries are NOT execution timeouts — they are SQL
+  rewriter limitations (failure to handle subqueries / window
+  functions). These should be reported separately from the actual
+  performance regression on star-schema queries.
+
+  PLAN_ERROR queries also reflect rewriter issues (column scoping,
+  reserved-word handling, etc.) rather than slow plans.
+
+  Only OK_OR_TIMEOUT_LIKELY queries can be attributed to the
+  algorithmic star-topology mismatch we discuss in Section 5.

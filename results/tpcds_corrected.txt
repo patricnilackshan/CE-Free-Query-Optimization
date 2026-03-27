@@ -1,0 +1,36 @@
+CORRECTED TPC-DS ANALYSIS
+======================================================================
+
+  Scenario: TPC-DS Non-Indexed
+    CTE queries (run native both modes):       n=28
+    Rewriter-failure queries (S² invalid SQL): n=25
+    S²-valid queries (proper comparison):      n=46
+
+    On the 46 S²-valid queries (the queries S² actually attempts):
+      PG total:    137.51s
+      S² total:    205.64s
+      S² gain:   -49.5%
+
+    On the 25 rewriter-failure queries:
+      PG total:   4204.68s
+      S² as 300s penalty:     7500.00s
+      S² with PG fallback:    4204.68s  (= equivalent to PG)
+      Geo-mean S² speedup over PG: 0.868× (n=46 pairs)
+      S² wins on: 27/46 valid pairs
+
+  Scenario: TPC-DS Indexed
+    CTE queries (run native both modes):       n=28
+    Rewriter-failure queries (S² invalid SQL): n=25
+    S²-valid queries (proper comparison):      n=46
+
+    On the 46 S²-valid queries (the queries S² actually attempts):
+      PG total:    129.03s
+      S² total:    186.80s
+      S² gain:   -44.8%
+
+    On the 25 rewriter-failure queries:
+      PG total:   4204.72s
+      S² as 300s penalty:     7500.00s
+      S² with PG fallback:    4204.72s  (= equivalent to PG)
+      Geo-mean S² speedup over PG: 0.939× (n=46 pairs)
+      S² wins on: 28/46 valid pairs
