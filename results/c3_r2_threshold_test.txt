@@ -1,0 +1,47 @@
+R2 THRESHOLD RAISE TEST (R2 from n_fkfk≥2 to n_fkfk≥3)
+======================================================================
+
+Hypothesis: C2 analysis says all 9 algorithmic timeouts have
+n_fkfk ≥ 3, so loosening R2 from 2 to 3 should not let any
+catastrophic queries through, and may recover wins from
+n_fkfk=2 queries.
+
+  Queries with indexed AND n_fkfk=2 (would flip from PG to S² under R2≥3):
+    n = 8
+    Total gain if all flipped: -14.40s
+    Catastrophic timeouts in this set: 0
+
+──────────────────────────────────────────────────────────────────────
+IN-SAMPLE COMPARISON
+──────────────────────────────────────────────────────────────────────
+
+  R2 threshold = 2: total = 13701.23s
+  R2 threshold = 3: total = 13715.55s
+  R2 threshold = 4: total = 13812.85s
+  R2 threshold = 5: total = 13881.08s
+  R2 threshold = 6: total = 13881.08s
+
+  Per-scenario, R2=2 (C3-v2) vs R2=3:
+    Scenario         C3-v2       R2=3          Δ
+    JOB-NI          132.14     132.14      +0.00
+    JOB-IX          148.22     162.62     -14.40
+    TPC-DS-NI      6708.65    6708.65      +0.00
+    TPC-DS-IX      6712.23    6712.15      +0.08
+
+──────────────────────────────────────────────────────────────────────
+FAMILY-BASED BLIND TEST (20 random splits)
+──────────────────────────────────────────────────────────────────────
+
+  Across 20 random family splits:
+    Mean blind gain over R2=2: -5.78s ± 25.84s
+    t(19) = -1.00, p > 0.10
+    Splits with positive gain: 0/20
+    Most common chosen R2 threshold: 2 (19/20 splits)
+
+──────────────────────────────────────────────────────────────────────
+VERDICT
+──────────────────────────────────────────────────────────────────────
+
+  In-sample (R2=3 vs R2=2): -14.32s
+  Blind held-out: -5.78s ± 25.84s, p > 0.10
+  → R2=3 does NOT generalise. Stick with R2=2.

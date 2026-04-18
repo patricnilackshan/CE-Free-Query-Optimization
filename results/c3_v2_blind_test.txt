@@ -1,0 +1,62 @@
+C3-v2 BLIND HELD-OUT TEST (family-based JOB split)
+======================================================================
+
+Methodology: split JOB queries by family number; the rule template
+AND the threshold (A, B) are derived using ONLY discovery families,
+then applied to the held-out families. R4 is fixed in form (uses
+n_fkfk and n_tables as features); only thresholds are tuned.
+
+Note: TPC-DS records are always part of evaluation (R4 doesn't fire
+on them, but they affect aggregate totals).
+
+──────────────────────────────────────────────────────────────────────
+PROTOCOL 1 — Fixed split: families 1-22 (discovery) vs 23-33 (blind)
+──────────────────────────────────────────────────────────────────────
+
+  Discovery: 82 JOB queries (families 1-22)
+  Blind:     31 JOB queries (families 23-33)
+  Blind queries: ['23a', '23b', '23c', '24a', '24b', '25a', '25b', '25c', '26a', '26b', '26c', '27a', '27b', '27c', '28a', '28b', '28c', '29a', '29b', '29c', '30a', '30b', '30c', '31a', '31b', '31c', '32a', '32b', '33a', '33b', '33c']
+
+  Best on discovery: R4 = (A=2, B=8)
+
+  Blind held-out evaluation:
+    JOB blind queries only (31 q × 2 scen = 62 records):
+      baseline (no R4) total: 226.22s
+      with R4 (2, 8) total: 81.12s
+      R4 gain on blind JOB:    +145.10s
+
+    Full held-out (blind JOB + all TPC-DS):
+      baseline: 13647.10s
+      with R4:  13502.00s
+      R4 gain:  +145.10s
+
+──────────────────────────────────────────────────────────────────────
+PROTOCOL 2 — Random family splits (robustness check)
+──────────────────────────────────────────────────────────────────────
+
+Repeat with N=20 random splits of the 33 JOB families into ~67/33%.
+Reports the distribution of blind held-out gains.
+
+  Across 20 random family splits:
+    Blind-JOB gain:   mean = +127.91s, SD = 78.90s, t = 7.25
+    Full-held gain:   mean = +127.91s, SD = 78.90s, t = 7.25
+    Splits with positive blind-JOB gain: 19/20
+    Splits with positive full-held gain:   19/20
+
+    Threshold stability: chose (A=2,B=8) in 16/20 splits.
+    Full-held t-test p-value: < 0.01
+
+──────────────────────────────────────────────────────────────────────
+HONEST INTERPRETATION
+──────────────────────────────────────────────────────────────────────
+
+This is the strictest test we can run with our data.
+Each random split puts WHOLE QUERY FAMILIES into either
+discovery or blind test. Train and blind sets share NO
+query templates. The remaining caveat is that the rule's
+FORM (use n_fkfk and n_tables) was decided after seeing
+the full data — only thresholds are CV-tested.
+
+To eliminate even this caveat would require an entirely
+new benchmark (e.g., Star Schema Benchmark) — left as future
+work since loading SSB is outside this study's scope.

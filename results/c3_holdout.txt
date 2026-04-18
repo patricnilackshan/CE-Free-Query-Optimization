@@ -1,0 +1,60 @@
+HELD-OUT C3 EVALUATION (leave-one-benchmark-out)
+======================================================================
+
+Methodology: derive C3 thresholds from TRAIN benchmark, evaluate on TEST.
+Grid search over R2 ∈ {1,2,3,disabled} × R3 ∈ {3,4,5,6,8,disabled}.
+Lower TEST penalty = better generalisation.
+
+──────────────────────────────────────────────────────────────────────
+PROTOCOL A — Train on JOB → Test on TPC-DS
+──────────────────────────────────────────────────────────────────────
+
+  Best rule on JOB train: R2=1, R3=3
+    JOB train penalty (these rules): 353.56s
+    JOB train penalty (published rules R2=2, R3=5): 358.49s
+
+  Apply best-on-JOB rules to TPC-DS test:
+    TPC-DS PG total:           13451.33s
+    TPC-DS S² total:           20133.42s
+    TPC-DS C3 (JOB-tuned):     13450.50s
+    TPC-DS C3 (published):     13457.71s
+
+  Generalisation gap (lower=better): -0.0% vs PG  on held-out
+
+──────────────────────────────────────────────────────────────────────
+PROTOCOL B — Train on TPC-DS → Test on JOB
+──────────────────────────────────────────────────────────────────────
+
+  Best rule on TPC-DS train: R2=3, R3=3
+    TPC-DS train penalty (these rules): 13450.40s
+    TPC-DS train penalty (published rules R2=2, R3=5): 13457.71s
+
+  Apply best-on-TPC-DS rules to JOB test:
+    JOB PG total:           730.39s
+    JOB S² total:           4379.23s
+    JOB C3 (TPC-DS-tuned):  371.90s
+    JOB C3 (published):     358.49s
+
+  Generalisation gap (lower=better): -49.1% vs PG  on held-out
+
+──────────────────────────────────────────────────────────────────────
+IN-SAMPLE REFERENCE (all 412 query/scenario pairs, both benchmarks)
+──────────────────────────────────────────────────────────────────────
+
+  All-data best: R2=1, R3=3, penalty=13804.05s
+  Published rules: R2=2, R3=5, penalty=13816.20s
+  PG total:        14181.72s
+  S² total:        24512.65s
+
+──────────────────────────────────────────────────────────────────────
+INTERPRETATION
+──────────────────────────────────────────────────────────────────────
+
+If the held-out TEST C3 number is close to TEST PG (gap < 5%), the rules
+GENERALISE — they encode workload-independent structural signals.
+If the gap is large (>10%), the rules OVERFIT the training corpus.
+
+Important caveat: the published rules R2=2, R3=5 were derived from the
+SAME 212 queries used here. The held-out test still measures whether
+the structural intuitions transfer across very different workloads.
+

@@ -1,0 +1,104 @@
+METHODOLOGY AUDIT — find structural / hardcoding issues
+======================================================================
+
+──────────────────────────────────────────────────────────────────────
+ISSUE A: R4 hardcodes 'not is_tpcds'
+──────────────────────────────────────────────────────────────────────
+
+  Current R4: not is_tpcds AND not indexed AND n_fkfk≥2 AND n_tables≥8 → PG
+  Cleaner:    not indexed AND n_fkfk≥2 AND n_tables≥8 → PG (drop is_tpcds)
+
+  TPC-DS queries flipped by removing is_tpcds: 3
+    Qquery17   PG=  0.1920 S²=  0.1626 → flip saves -0.0294s  (-hurts)
+    Qquery25   PG=  0.2860 S²=  0.2832 → flip saves -0.0028s  (≈tied)
+    Qquery29   PG=  0.1867 S²=  0.1380 → flip saves -0.0487s  (-hurts)
+
+  In-sample comparison:
+    Current R4 (with is_tpcds): 13700.89s
+    Clean R4 (no is_tpcds):     13700.97s
+    Change: -0.0809s
+
+  Family-based blind test (20 splits):
+    Mean (current - clean): -0.0809s ± 0.0000s
+    Splits where current is better: 0/20
+    Splits where clean is better:   20/20
+    Splits unchanged:                0/20
+    → Mixed; investigate.
+
+──────────────────────────────────────────────────────────────────────
+ISSUE B: Hardcoded query IDs in scripts
+──────────────────────────────────────────────────────────────────────
+
+  Q28b in significance.py and significance_multitrial.py
+    Used for SENSITIVITY ANALYSIS — explicitly examining
+    'what if Q28b is excluded?'. This is intentional and
+    methodologically clean (we report both with and without).
+    NOT A FLAW.
+
+  JOB query lists in run_benchmark*.py
+    Hardcoded list of 113 JOB queries. NECESSARY — these are
+    the actual queries in the benchmark. NOT A FLAW.
+
+  PARSE_ERR_QUERIES in paper/gen_figures.py
+    25 specific TPC-DS query IDs flagged as rewriter failures.
+    Derived from notes/tpcds_failure_categorization.txt — empirical
+    classification of which queries crash the rewriter. NOT A FLAW
+    (it's a per-query annotation, not a routing rule).
+
+──────────────────────────────────────────────────────────────────────
+ISSUE C: classifier_c5.py uses 'schema_type' (=0 or 1) as ML feature
+──────────────────────────────────────────────────────────────────────
+
+  schema_type=0 means JOB, =1 means TPC-DS. This is literally the
+  benchmark name encoded as a feature. The model uses it to learn
+  per-benchmark behaviour.
+
+  Result: 5-fold CV accuracy 66.4% but cross-benchmark accuracy
+  only 40.1%. The model OVERFITS to schema_type because that
+  feature directly encodes the benchmark.
+
+  Status: C5 is in the extended report (not the paper). The
+  cross-benchmark gap is REPORTED in the paper as a finding
+  ('ML doesn't generalize across benchmarks'). The flaw is
+  documented, not hidden.
+
+──────────────────────────────────────────────────────────────────────
+ISSUE D: Old R3 form still in classifier_c5.py:392
+──────────────────────────────────────────────────────────────────────
+
+  This file is in extended-report scope (not the paper). The old
+  R3 form (`is_tpcds AND ...`) is used as a DECISION RULE inside
+  the C5 simulator. Should be updated for consistency.
+
+──────────────────────────────────────────────────────────────────────
+ISSUE E: C5 uses per-scenario thresholds (4 separate τ*)
+──────────────────────────────────────────────────────────────────────
+
+  C5's _optimise_scenario_thresholds() fits 4 different decision
+  thresholds, one per (benchmark × indexed) combination.
+  This is over-fitting to the 2x2 scenario grid.
+
+  Status: documented as such in the paper's C5 section
+  ('aggressive on JOB, conservative on TPC-DS'). C5 is
+  extended-report only, not in paper.
+
+
+======================================================================
+AUDIT SUMMARY
+======================================================================
+
+Paper-scope rules (R1, R2, R3, R4):
+  ✓ R1: structural (CTE/parse-error). No benchmark hardcoded.
+  ✓ R2: structural (n_fkfk, indexed). No benchmark hardcoded.
+  ✓ R3: structural (n_fkfk, n_tables). is_tpcds removed.
+  ? R4: contains 'not is_tpcds' check. See test result above.
+
+Extended-report scope (C5/C6/C7/HALO):
+  • Several benchmark-tied features (schema_type, scenario thresholds)
+    documented in paper as known limitations. NOT being promoted
+    to paper-scope.
+
+Honest disclosure:
+  • Q28b explicit reference is intentional sensitivity analysis.
+  • JOB query list hardcoded: necessary benchmark contents.
+  • Parse-error query list: empirical annotation, not a rule.

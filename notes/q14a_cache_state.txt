@@ -1,0 +1,263 @@
+Q14a CACHE-STATE EXPLAIN ANALYZE
+======================================================================
+
+Q14a (Simpli²-rewritten) shows multi-trial median 83.1s vs
+single-trial 1.37s — a 60× difference. We capture the plan
+in two distinct cache states to identify the mechanism.
+
+State A: 'multi-trial regime' — fresh PG session, only 1a..13d
+         and 14a have run in this session.
+State B: 'single-trial regime' — fresh PG session, all 113
+         JOB queries have run in PG-Native mode first, then
+         queries 1a..13d in S² mode, then 14a.
+
+──────────────────────────────────────────────────────────────────────
+STATE A — multi-trial regime
+──────────────────────────────────────────────────────────────────────
+
+  EXPLAIN ANALYZE elapsed: 116.04s
+
+Finalize Aggregate  (cost=204542.19..204542.20 rows=1 width=8) (actual time=116038.911..116039.027 rows=1 loops=1)
+  Buffers: shared hit=12197927
+  ->  Gather  (cost=204541.97..204542.18 rows=2 width=8) (actual time=116038.898..116039.017 rows=3 loops=1)
+        Workers Planned: 2
+        Workers Launched: 2
+        Buffers: shared hit=12197927
+        ->  Partial Aggregate  (cost=203541.97..203541.98 rows=1 width=8) (actual time=105924.952..105924.961 rows=1 loops=3)
+              Buffers: shared hit=12197927
+              ->  Nested Loop  (cost=29360.41..203541.97 rows=1 width=0) (actual time=864.720..105924.584 rows=254 loops=3)
+                    Join Filter: (t.id = mi.movie_id)
+                    Rows Removed by Join Filter: 234848379
+                    Buffers: shared hit=12197927
+                    ->  Merge Join  (cost=27047.96..27049.18 rows=1 width=12) (actual time=569.778..576.281 rows=382 loops=3)
+                          Merge Cond: (t.id = mk.movie_id)
+                          Buffers: shared hit=1907041
+                          ->  Sort  (cost=19566.28..19566.55 rows=107 width=8) (actual time=502.660..503.293 rows=5757 loops=3)
+                                Sort Key: mi_idx.movie_id
+                                Sort Method: quicksort  Memory: 378kB
+                                Buffers: shared hit=1824962
+                                Worker 0:  Sort Method: quicksort  Memory: 370kB
+                                Worker 1:  Sort Method: quicksort  Memory: 369kB
+                                ->  Hash Join  (cost=3.96..19562.67 rows=107 width=8) (actual time=214.020..501.423 rows=5757 loops=3)
+                                      Hash Cond: (t.kind_id = kt.id)
+                                      Buffers: shared hit=1824954
+                                      ->  Nested Loop  (cost=2.86..19558.41 rows=750 width=12) (actual time=0.137..476.385 rows=14237 loops=3)
+                                            Buffers: shared hit=1824893
+                                            ->  Hash Join  (cost=2.43..16675.55 rows=4931 width=4) (actual time=0.060..113.437 rows=151410 loops=3)
+                                                  Hash Cond: (mi_idx.info_type_id = it2.id)
+                                                  Buffers: shared hit=7971
+                                                  ->  Parallel Seq Scan on movie_info_idx mi_idx  (cost=0.00..15155.68 rows=557177 width=8) (actual time=0.015..70.265 rows=445878 loops=3)
+                                                        Filter: (info < '8.5'::text)
+                                                        Rows Removed by Filter: 14134
+                                                        Buffers: shared hit=7968
+                                                  ->  Hash  (cost=2.41..2.41 rows=1 width=4) (actual time=0.034..0.035 rows=1 loops=3)
+                                                        Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                                        Buffers: shared hit=3
+                                                        ->  Seq Scan on info_type it2  (cost=0.00..2.41 rows=1 width=4) (actual time=0.029..0.031 rows=1 loops=3)
+                                                              Filter: ((info)::text = 'rating'::text)
+                                                              Rows Removed by Filter: 112
+                                                              Buffers: shared hit=3
+                                            ->  Index Scan using title_pkey on title t  (cost=0.43..0.58 rows=1 width=8) (actual time=0.002..0.002 rows=0 loops=454230)
+                                                  Index Cond: (id = mi_idx.movie_id)
+                                                  Filter: (production_year > 2010)
+                                                  Rows Removed by Filter: 1
+                                                  Buffers: shared hit=1816922
+                                      ->  Hash  (cost=1.09..1.09 rows=1 width=4) (actual time=23.025..23.026 rows=1 loops=3)
+                                            Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                            Buffers: shared hit=3
+                                            ->  Seq Scan on kind_type kt  (cost=0.00..1.09 rows=1 width=4) (actual time=23.012..23.015 rows=1 loops=3)
+                                                  Filter: ((kind)::text = 'movie'::text)
+                                                  Rows Removed by Filter: 6
+                                                  Buffers: shared hit=3
+                          ->  Sort  (cost=7481.68..7482.01 rows=135 width=4) (actual time=66.695..68.989 rows=37090 loops=3)
+                                Sort Key: mk.movie_id
+                                Sort Method: quicksort  Memory: 1537kB
+                                Buffers: shared hit=82079
+                                Worker 0:  Sort Method: quicksort  Memory: 1537kB
+                                Worker 1:  Sort Method: quicksort  Memory: 1537kB
+                                ->  Nested Loop  (cost=6.81..7476.90 rows=135 width=4) (actual time=3.172..61.530 rows=37091 loops=3)
+                                      Buffers: shared hit=82079
+                                      ->  Seq Scan on keyword k  (cost=0.00..3020.55 rows=4 width=4) (actual time=0.751..16.284 rows=3 loops=3)
+                                            Filter: (keyword = ANY ('{murder,murder-in-title,blood,violence}'::text[]))
+                                            Rows Removed by Filter: 134167
+                                            Buffers: shared hit=3024
+                                      ->  Bitmap Heap Scan on movie_keyword mk  (cost=6.81..1111.02 rows=307 width=8) (actual time=2.437..13.772 rows=12364 loops=9)
+                                            Recheck Cond: (keyword_id = k.id)
+                                            Heap Blocks: exact=26312
+                                            Buffers: shared hit=79055
+                                            ->  Bitmap Index Scan on keyword_id_movie_keyword  (cost=0.00..6.74 rows=307 width=0) (actual time=1.223..1.223 rows=12364 loops=9)
+                                                  Index Cond: (keyword_id = k.id)
+                                                  Buffers: shared hit=119
+                    ->  Nested Loop  (cost=2312.45..176416.93 rows=6069 width=4) (actual time=31.510..247.638 rows=614251 loops=1147)
+                          Buffers: shared hit=10290886
+                          ->  Seq Scan on info_type it1  (cost=0.00..2.41 rows=1 width=4) (actual time=0.003..0.011 rows=1 loops=1147)
+                                Filter: ((info)::text = 'countries'::text)
+                                Rows Removed by Filter: 112
+                                Buffers: shared hit=1147
+                          ->  Bitmap Heap Scan on movie_info mi  (cost=2312.45..176316.54 rows=9798 width=8) (actual time=31.502..200.511 rows=614251 loops=1147)
+                                Recheck Cond: (info_type_id = it1.id)
+                                Filter: (info = ANY ('{Sweden,Norway,Germany,Denmark,Swedish,Denish,Norwegian,German,USA,American}'::text[]))
+                                Rows Removed by Filter: 711110
+                                Heap Blocks: exact=3290407
+                                Buffers: shared hit=10289739
+                                ->  Bitmap Index Scan on info_type_id_movie_info  (cost=0.00..2309.98 rows=211939 width=0) (actual time=30.384..30.384 rows=1325361 loops=1147)
+                                      Index Cond: (info_type_id = it1.id)
+                                      Buffers: shared hit=1282348
+Planning:
+  Buffers: shared hit=90
+Planning Time: 0.793 ms
+JIT:
+  Functions: 173
+  Options: Inlining false, Optimization false, Expressions true, Deforming true
+  Timing: Generation 6.285 ms, Inlining 0.000 ms, Optimization 2.831 ms, Emission 66.588 ms, Total 75.704 ms
+Execution Time: 116041.360 ms
+
+──────────────────────────────────────────────────────────────────────
+STATE B — single-trial regime
+         (113 PG-Native queries first, then 1a..13d S²)
+──────────────────────────────────────────────────────────────────────
+
+  EXPLAIN ANALYZE elapsed: 114.25s
+
+Finalize Aggregate  (cost=204542.19..204542.20 rows=1 width=8) (actual time=114244.300..114244.406 rows=1 loops=1)
+  Buffers: shared hit=12197927
+  ->  Gather  (cost=204541.97..204542.18 rows=2 width=8) (actual time=114244.285..114244.395 rows=3 loops=1)
+        Workers Planned: 2
+        Workers Launched: 2
+        Buffers: shared hit=12197927
+        ->  Partial Aggregate  (cost=203541.97..203541.98 rows=1 width=8) (actual time=107479.313..107479.322 rows=1 loops=3)
+              Buffers: shared hit=12197927
+              ->  Nested Loop  (cost=29360.41..203541.97 rows=1 width=0) (actual time=672.631..107478.924 rows=254 loops=3)
+                    Join Filter: (t.id = mi.movie_id)
+                    Rows Removed by Join Filter: 234848379
+                    Buffers: shared hit=12197927
+                    ->  Merge Join  (cost=27047.96..27049.18 rows=1 width=12) (actual time=567.611..574.274 rows=382 loops=3)
+                          Merge Cond: (t.id = mk.movie_id)
+                          Buffers: shared hit=1907041
+                          ->  Sort  (cost=19566.28..19566.55 rows=107 width=8) (actual time=501.123..501.786 rows=5757 loops=3)
+                                Sort Key: mi_idx.movie_id
+                                Sort Method: quicksort  Memory: 379kB
+                                Buffers: shared hit=1824962
+                                Worker 0:  Sort Method: quicksort  Memory: 366kB
+                                Worker 1:  Sort Method: quicksort  Memory: 372kB
+                                ->  Hash Join  (cost=3.96..19562.67 rows=107 width=8) (actual time=212.729..499.922 rows=5757 loops=3)
+                                      Hash Cond: (t.kind_id = kt.id)
+                                      Buffers: shared hit=1824954
+                                      ->  Nested Loop  (cost=2.86..19558.41 rows=750 width=12) (actual time=0.160..474.901 rows=14237 loops=3)
+                                            Buffers: shared hit=1824893
+                                            ->  Hash Join  (cost=2.43..16675.55 rows=4931 width=4) (actual time=0.055..113.688 rows=151410 loops=3)
+                                                  Hash Cond: (mi_idx.info_type_id = it2.id)
+                                                  Buffers: shared hit=7971
+                                                  ->  Parallel Seq Scan on movie_info_idx mi_idx  (cost=0.00..15155.68 rows=557177 width=8) (actual time=0.013..70.314 rows=445878 loops=3)
+                                                        Filter: (info < '8.5'::text)
+                                                        Rows Removed by Filter: 14134
+                                                        Buffers: shared hit=7968
+                                                  ->  Hash  (cost=2.41..2.41 rows=1 width=4) (actual time=0.030..0.031 rows=1 loops=3)
+                                                        Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                                        Buffers: shared hit=3
+                                                        ->  Seq Scan on info_type it2  (cost=0.00..2.41 rows=1 width=4) (actual time=0.026..0.027 rows=1 loops=3)
+                                                              Filter: ((info)::text = 'rating'::text)
+                                                              Rows Removed by Filter: 112
+                                                              Buffers: shared hit=3
+                                            ->  Index Scan using title_pkey on title t  (cost=0.43..0.58 rows=1 width=8) (actual time=0.002..0.002 rows=0 loops=454230)
+                                                  Index Cond: (id = mi_idx.movie_id)
+                                                  Filter: (production_year > 2010)
+                                                  Rows Removed by Filter: 1
+                                                  Buffers: shared hit=1816922
+                                      ->  Hash  (cost=1.09..1.09 rows=1 width=4) (actual time=23.021..23.022 rows=1 loops=3)
+                                            Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                            Buffers: shared hit=3
+                                            ->  Seq Scan on kind_type kt  (cost=0.00..1.09 rows=1 width=4) (actual time=23.009..23.013 rows=1 loops=3)
+                                                  Filter: ((kind)::text = 'movie'::text)
+                                                  Rows Removed by Filter: 6
+                                                  Buffers: shared hit=3
+                          ->  Sort  (cost=7481.68..7482.01 rows=135 width=4) (actual time=66.060..68.385 rows=37089 loops=3)
+                                Sort Key: mk.movie_id
+                                Sort Method: quicksort  Memory: 1537kB
+                                Buffers: shared hit=82079
+                                Worker 0:  Sort Method: quicksort  Memory: 1537kB
+                                Worker 1:  Sort Method: quicksort  Memory: 1537kB
+                                ->  Nested Loop  (cost=6.81..7476.90 rows=135 width=4) (actual time=3.170..60.857 rows=37091 loops=3)
+                                      Buffers: shared hit=82079
+                                      ->  Seq Scan on keyword k  (cost=0.00..3020.55 rows=4 width=4) (actual time=0.776..16.434 rows=3 loops=3)
+                                            Filter: (keyword = ANY ('{murder,murder-in-title,blood,violence}'::text[]))
+                                            Rows Removed by Filter: 134167
+                                            Buffers: shared hit=3024
+                                      ->  Bitmap Heap Scan on movie_keyword mk  (cost=6.81..1111.02 rows=307 width=8) (actual time=2.425..13.506 rows=12364 loops=9)
+                                            Recheck Cond: (keyword_id = k.id)
+                                            Heap Blocks: exact=26312
+                                            Buffers: shared hit=79055
+                                            ->  Bitmap Index Scan on keyword_id_movie_keyword  (cost=0.00..6.74 rows=307 width=0) (actual time=1.213..1.213 rows=12364 loops=9)
+                                                  Index Cond: (keyword_id = k.id)
+                                                  Buffers: shared hit=119
+                    ->  Nested Loop  (cost=2312.45..176416.93 rows=6069 width=4) (actual time=31.963..251.058 rows=614251 loops=1147)
+                          Buffers: shared hit=10290886
+                          ->  Seq Scan on info_type it1  (cost=0.00..2.41 rows=1 width=4) (actual time=0.003..0.011 rows=1 loops=1147)
+                                Filter: ((info)::text = 'countries'::text)
+                                Rows Removed by Filter: 112
+                                Buffers: shared hit=1147
+                          ->  Bitmap Heap Scan on movie_info mi  (cost=2312.45..176316.54 rows=9798 width=8) (actual time=31.956..203.359 rows=614251 loops=1147)
+                                Recheck Cond: (info_type_id = it1.id)
+                                Filter: (info = ANY ('{Sweden,Norway,Germany,Denmark,Swedish,Denish,Norwegian,German,USA,American}'::text[]))
+                                Rows Removed by Filter: 711110
+                                Heap Blocks: exact=3188318
+                                Buffers: shared hit=10289739
+                                ->  Bitmap Index Scan on info_type_id_movie_info  (cost=0.00..2309.98 rows=211939 width=0) (actual time=30.822..30.822 rows=1325361 loops=1147)
+                                      Index Cond: (info_type_id = it1.id)
+                                      Buffers: shared hit=1282348
+Planning:
+  Buffers: shared hit=90
+Planning Time: 0.789 ms
+JIT:
+  Functions: 173
+  Options: Inlining false, Optimization false, Expressions true, Deforming true
+  Timing: Generation 6.337 ms, Inlining 0.000 ms, Optimization 2.805 ms, Emission 66.579 ms, Total 75.721 ms
+Execution Time: 114246.742 ms
+
+──────────────────────────────────────────────────────────────────────
+INTERPRETATION
+──────────────────────────────────────────────────────────────────────
+
+Compare the two plans above. Differences to look for:
+  - Choice of physical join (Hash Join vs Nested Loop)
+  - Build side vs probe side ordering
+  - Parallel workers used (Gather node)
+  - Buffer hit rate (BUFFERS clause shows shared hit/read)
+
+If buffer hit rate differs but plan structure is identical,
+then PG re-uses the same plan in both states and the wall-clock
+difference is purely buffer-read latency.
+
+If plan structure differs (e.g., different join algorithm),
+then PG's planner chose differently due to evolving session
+statistics; this is the more interesting failure mode.
+
+──────────────────────────────────────────────────────────────────────
+CONTEXT — caveat on this experiment
+──────────────────────────────────────────────────────────────────────
+
+This experiment was run AFTER FK indexes had been applied to imdb (for the
+JOB-IX multi-trial run). Both states A and B give ~115s for Q14a S² —
+not the 83s observed in the original JOB-NI multi-trial (which ran BEFORE
+the indexes were applied).
+
+What this experiment DOES show:
+  • In an indexed JOB scenario, S²'s rewritten Q14a takes ~115s regardless
+    of cache state.
+  • The plan uses `Index Scan using title_pkey` with 454,230 loops
+    (Buffers: shared hit ≈ 12.2 million), but each scan returns 0 rows —
+    classic "forced join order locks the planner into a useless index NL
+    loop" failure (the JOB-IX failure mode of Section 5).
+  • Cache state alone does not produce the 80× variance.
+
+What it does NOT explain:
+  • The original JOB-NI multi-trial 83s vs single-trial 1.37s gap.
+  • This would require re-running the experiment without FK indexes,
+    which we did not preserve. Future work.
+
+Take-away for the paper:
+  • The catastrophic regression is plan-structural, not cache-state-dependent
+    in the strict sense.
+  • S²'s forced ordering interacts badly with PG's ability to pick a good
+    plan, and the interaction is amplified when FK indexes are available
+    (forces PG into a wrong-direction NL with the inner-side index).

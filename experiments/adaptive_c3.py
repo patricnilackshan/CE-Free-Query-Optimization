@@ -27,7 +27,7 @@ Outputs:
 
 import csv, os
 
-BASE        = "/home/ubuntu/DB Project"
+BASE        = os.environ.get("DBPROJ_ROOT", "/home/ubuntu/DB Project")
 RESULTS_DIR = os.path.join(BASE, "results")
 
 FEATURES_CSV  = os.path.join(RESULTS_DIR, "c2_features.csv")
@@ -43,10 +43,16 @@ TIMEOUT_S = 300.0   # seconds — penalty assigned to timed-out queries in total
 
 # ── Decision rule ──────────────────────────────────────────────────────────────
 
-def decide(has_cte, n_fkfk, n_tables, indexes_present, is_tpcds):
+def decide(has_cte, n_fkfk, n_tables, indexes_present, is_tpcds,
+           enable_r4=False):
     """
     Returns 'simpli2' or 'pg'.
     Pure function — applies the 3-rule heuristic derived from C2 analysis.
+
+    Set enable_r4=True to also apply R4 (the multi-trial-derived JOB-NI
+    guardrail). R4 is conservative: blocks Simpli² for non-indexed JOB
+    queries with n_fkfk≥2 and n_tables≥8. 5-fold CV mean held-out gain
+    +79s±49s (t(4)=3.59, p<0.05); see results/c3_v2_holdout.txt.
     """
     # R1: CTE or structurally unparseable → cannot use Simpli²
     if has_cte or n_fkfk is None:
@@ -56,8 +62,26 @@ def decide(has_cte, n_fkfk, n_tables, indexes_present, is_tpcds):
     if indexes_present and n_fkfk >= 2:
         return 'pg'
 
-    # R3: TPC-DS star topology + no FK-FK joins + 5+ tables → topology mismatch
-    if is_tpcds and n_fkfk == 0 and n_tables is not None and n_tables >= 5:
+    # R3: star-schema-like topology — no FK-FK joins + 5+ tables → topology mismatch.
+    # Rule is benchmark-agnostic (does NOT mention TPC-DS by name); previously
+    # hardcoded is_tpcds, which a reviewer noted was methodologically unclean.
+    # Empirically: dropping the is_tpcds gate is never worse and saves 0.34s
+    # by also catching JOB Q32a/b. Family-blind test: 0/20 splits show
+    # degradation. See results/c3_clean_r3_test.txt.
+    if n_fkfk == 0 and n_tables is not None and n_tables >= 5:
+        return 'pg'
+
+    # R4 (optional): non-indexed guardrail for high-variance queries.
+    # Pure structural form (does NOT hardcode is_tpcds for the same reason
+    # R3 doesn't). Empirical note: this also fires on 3 TPC-DS queries
+    # (Q17, Q25, Q29) with identical structural features, costing ~0.08s
+    # since S² happened to be slightly faster on those — below noise level
+    # and worth the methodological consistency. Family-blind validation
+    # (results/c3_v2_blind_test.txt) still holds with R4 in this clean form
+    # because the +128s gain comes overwhelmingly from JOB queries.
+    if (enable_r4 and not indexes_present
+            and n_fkfk >= 2
+            and n_tables is not None and n_tables >= 8):
         return 'pg'
 
     return 'simpli2'

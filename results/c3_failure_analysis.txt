@@ -1,0 +1,99 @@
+C3 FAILURE ANALYSIS — where C3 leaks vs oracle
+======================================================================
+
+Methodology: for each (query, scenario), compare C3's chosen
+timing against the oracle (best of PG and S²). The 'leak' is
+C3_time − oracle_time (≥0). Identifies queries where a smarter
+rule could have routed differently.
+
+rule code: R1=CTE/unparseable, R2=indexed+fkfk≥2,
+           R3=TPC-DS+fkfk=0+tbl≥5, def=default→S²
+
+  Top 20 leaks (single-trial):
+  Bench    Scen   Q           leak    C3  Oracle     PG     S²  fkfk  tbl rule 
+  TPC-DS   TPC-DS-IX 14        18.73s 27.12    8.40  27.12   8.40     ·    · R1   
+  TPC-DS   TPC-DS-NI 14        18.70s 27.36    8.65  27.36   8.65     ·    · R1   
+  JOB      JOB-IX 19d        6.81s 10.58    3.78  10.58   3.78     4   10 R2   
+  JOB      JOB-NI 16b        6.34s 10.47    4.13   4.13  10.47     4    8 def  
+  JOB      JOB-IX 17a        5.64s  8.09    2.45   8.09   2.45     3    7 R2   
+  TPC-DS   TPC-DS-NI 35         5.40s  7.01    1.60   1.60   7.01     0    3 def  
+  JOB      JOB-NI 16c        4.15s  6.63    2.47   2.47   6.63     4    8 def  
+  JOB      JOB-NI 16d        3.29s  5.61    2.32   2.32   5.61     4    8 def  
+  JOB      JOB-IX 17f        3.22s  6.10    2.87   6.10   2.87     3    7 R2   
+  JOB      JOB-IX 10a        2.89s  3.17    0.28   0.28   3.17     1    7 def  
+  JOB      JOB-IX 17d        2.86s  4.00    1.14   4.00   1.14     3    7 R2   
+  JOB      JOB-IX 17e        2.86s  6.99    4.13   6.99   4.13     3    7 R2   
+  JOB      JOB-IX 17c        2.69s  3.76    1.07   3.76   1.07     3    7 R2   
+  JOB      JOB-IX 25c        2.54s  5.08    2.54   5.08   2.54     6    9 R2   
+  TPC-DS   TPC-DS-NI 10         2.49s  9.92    7.43   7.43   9.92     0    3 def  
+  JOB      JOB-IX 16b        2.01s 12.08   10.08  12.08  10.08     4    8 R2   
+  JOB      JOB-NI 15d        1.72s  3.06    1.34   1.34   3.06     6    9 def  
+  JOB      JOB-IX 10b        1.70s  1.89    0.19   0.19   1.89     1    7 def  
+  JOB      JOB-IX 17b        1.60s  3.97    2.38   3.97   2.38     3    7 R2   
+  JOB      JOB-NI 6f         1.45s  3.72    2.27   2.27   3.72     1    5 def  
+  TOTAL leak across 39 queries: 112.20s
+
+  Top 20 leaks (multi-trial):
+  Bench    Scen   Q           leak    C3  Oracle     PG     S²  fkfk  tbl rule 
+  JOB      JOB-NI 14a       82.91s 83.10    0.19   0.19  83.10     3    8 def  
+  JOB      JOB-NI 23b       53.82s 53.90    0.08   0.08  53.90     6   11 def  
+  JOB      JOB-NI 24a       47.92s 48.42    0.50   0.50  48.42     7   12 def  
+  JOB      JOB-NI 19a       45.00s 45.28    0.28   0.28  45.28     4   10 def  
+  JOB      JOB-NI 15b       42.62s 42.66    0.04   0.04  42.66     6    9 def  
+  JOB      JOB-NI 13b       24.00s 24.48    0.49   0.49  24.48     3    9 def  
+  TPC-DS   TPC-DS-NI 14        19.61s 27.89    8.28  27.89   8.28     ·    · R1   
+  TPC-DS   TPC-DS-IX 14        19.19s 27.58    8.38  27.58   8.38     ·    · R1   
+  JOB      JOB-NI 24b       15.77s 16.13    0.36   0.36  16.13     7   12 def  
+  JOB      JOB-NI 26a       13.39s 14.49    1.11   1.11  14.49     6   12 def  
+  JOB      JOB-NI 19b       10.54s 10.68    0.13   0.13  10.68     4   10 def  
+  JOB      JOB-IX 19d        6.78s 10.39    3.61  10.39   3.61     4   10 R2   
+  JOB      JOB-NI 22b        6.57s  6.78    0.21   0.21   6.78     6   11 def  
+  JOB      JOB-IX 17a        5.75s  8.27    2.52   8.27   2.52     3    7 R2   
+  JOB      JOB-NI 13c        5.62s  6.09    0.47   0.47   6.09     3    9 def  
+  JOB      JOB-NI 16c        4.94s  5.96    1.02   1.02   5.96     4    8 def  
+  JOB      JOB-NI 16d        4.32s  5.12    0.80   0.80   5.12     4    8 def  
+  JOB      JOB-NI 25b        3.51s  3.72    0.21   0.21   3.72     6    9 def  
+  JOB      JOB-NI 10a        3.49s  3.76    0.27   0.27   3.76     1    7 def  
+  JOB      JOB-IX 10a        3.40s  3.68    0.28   0.28   3.68     1    7 def  
+  TOTAL leak across 71 queries: 506.23s
+
+──────────────────────────────────────────────────────────────────────
+Leak attribution by rule (across all 8 scenario records):
+──────────────────────────────────────────────────────────────────────
+
+  single-trial:
+    R1       n= 90  total_leak=   38.46s  queries_leaking>0.5s=2
+    R2       n= 88  total_leak=   34.74s  queries_leaking>0.5s=13
+    R3       n= 52  total_leak=    0.64s  queries_leaking>0.5s=1
+    default  n=194  total_leak=   51.92s  queries_leaking>0.5s=23
+
+  multi-trial:
+    R1       n= 90  total_leak=   40.46s  queries_leaking>0.5s=2
+    R2       n= 88  total_leak=   34.91s  queries_leaking>0.5s=13
+    R3       n= 52  total_leak=    0.68s  queries_leaking>0.5s=1
+    default  n=194  total_leak=  443.38s  queries_leaking>0.5s=55
+
+──────────────────────────────────────────────────────────────────────
+PATTERN HUNT — high-leak queries grouped by structural features
+──────────────────────────────────────────────────────────────────────
+
+
+  single-trial — high-leak queries (leak ≥ 5s) by (benchmark,scenario,n_fkfk,n_tables_bin):
+    TPC-DS   TPC-DS-IX fkfk=None  tables in [0,2]:  n=1  total_leak=18.73s  qids=['14']
+    TPC-DS   TPC-DS-NI fkfk=None  tables in [0,2]:  n=1  total_leak=18.70s  qids=['14']
+    JOB      JOB-IX fkfk=4  tables in [9,11]:  n=1  total_leak=6.81s  qids=['19d']
+    JOB      JOB-NI fkfk=4  tables in [6,8]:  n=1  total_leak=6.34s  qids=['16b']
+    JOB      JOB-IX fkfk=3  tables in [6,8]:  n=1  total_leak=5.64s  qids=['17a']
+    TPC-DS   TPC-DS-NI fkfk=0  tables in [3,5]:  n=1  total_leak=5.40s  qids=['35']
+
+  multi-trial — high-leak queries (leak ≥ 5s) by (benchmark,scenario,n_fkfk,n_tables_bin):
+    JOB      JOB-NI fkfk=6  tables in [9,11]:  n=3  total_leak=103.00s  qids=['15b', '22b', '23b']
+    JOB      JOB-NI fkfk=3  tables in [6,8]:  n=1  total_leak=82.91s  qids=['14a']
+    JOB      JOB-NI fkfk=7  tables in [12,14]:  n=2  total_leak=63.69s  qids=['24a', '24b']
+    JOB      JOB-NI fkfk=4  tables in [9,11]:  n=2  total_leak=55.54s  qids=['19a', '19b']
+    JOB      JOB-NI fkfk=3  tables in [9,11]:  n=2  total_leak=29.62s  qids=['13b', '13c']
+    TPC-DS   TPC-DS-NI fkfk=None  tables in [0,2]:  n=1  total_leak=19.61s  qids=['14']
+    TPC-DS   TPC-DS-IX fkfk=None  tables in [0,2]:  n=1  total_leak=19.19s  qids=['14']
+    JOB      JOB-NI fkfk=6  tables in [12,14]:  n=1  total_leak=13.39s  qids=['26a']
+    JOB      JOB-IX fkfk=4  tables in [9,11]:  n=1  total_leak=6.78s  qids=['19d']
+    JOB      JOB-IX fkfk=3  tables in [6,8]:  n=1  total_leak=5.75s  qids=['17a']

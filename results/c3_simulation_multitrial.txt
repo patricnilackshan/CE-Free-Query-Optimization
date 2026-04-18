@@ -1,0 +1,23 @@
+C3 ADAPTIVE POLICY — MULTI-TRIAL SIMULATION
+======================================================================
+
+Source: per-query medians from {db}_{scen}_unified.csv (multi-trial
+        where available, single-trial fallback). Aggregate totals
+        substitute timeout (None) with 300s penalty.
+        Two policies compared: C3 (R1+R2+R3) and C3-v2 (R1+R2+R3+R4).
+        R4: JOB non-indexed + n_fkfk≥2 + n_tables≥8 → PG.
+
+  Scenario             PG         S²         C3      C3-v2    C3 vs PG  v2 vs PG
+  ---------------------------------------------------------------------------
+  JOB-NI           138.60     526.02     525.74     131.86     -279.3%     +4.9%
+  JOB-IX           141.88    4173.84     148.16     148.16       -4.4%     -4.4%
+  TPC-DS-NI       6709.80   10046.49    6708.65    6708.73       +0.0%     +0.0%
+  TPC-DS-IX       6712.74   10048.34    6712.23    6712.23       +0.0%     +0.0%
+  ---------------------------------------------------------------------------
+  OVERALL        13703.03   24794.69   14094.77   13700.97       -2.9%     +0.0%
+
+  R4 saving over C3: +393.80s (+2.79% improvement)
+
+Comparison to single-trial C3:
+  Single-trial overall: PG=14181.72  S²=24512.65  C3=13816.28  (C3 +2.6% vs PG)
+  Multi-trial  overall: PG=13703.03  S²=24794.69  C3=14094.77  (C3 -2.9% vs PG)

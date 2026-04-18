@@ -1,0 +1,69 @@
+C3 Per-Query Routing Breakdown
+======================================================================
+
+Each query is tagged with the FIRST C3 rule that fires (or
+'default' if no rule triggers and the query routes to S²).
+Time saved vs. pure-S² and vs. pure-PG is computed using a
+300s penalty for timeouts.
+
+  Rule     Bench   Scen   Queries    Saved vs S²    Saved vs PG
+  -----------------------------------------------------------------
+  R1       TPC-DS  IX          45         42.17s          0.00s
+  R1       TPC-DS  NI          45         43.36s          0.00s
+  R2       JOB     IX          85       4020.66s          0.00s
+  R2       TPC-DS  IX           3         -0.09s          0.00s
+  R3       JOB     IX           2          0.06s          0.00s
+  R3       JOB     NI           2          0.02s          0.00s
+  R3       TPC-DS  IX          26       3294.67s          0.00s
+  R3       TPC-DS  NI          26       3295.60s          0.00s
+  default  JOB     IX          26          0.00s         -4.93s
+  default  JOB     NI         111          0.00s        376.83s
+  default  TPC-DS  IX          25          0.00s          0.65s
+  default  TPC-DS  NI          28          0.00s         -7.03s
+
+By rule (all scenarios combined):
+  ------------------------------------------------------------
+  Rule        Queries    Saved vs S²    Saved vs PG  Description
+  R1               90         85.53s          0.00s  CTE/unparseable → PG
+  R2               88       4020.57s          0.00s  indexed + n_fkfk≥2 → PG
+  R3               56       6590.36s          0.00s  n_fkfk=0 + n_tables≥5 → PG
+  default         190          0.00s        365.52s  default → S²
+
+Specific queries caught by each non-default rule:
+
+  R1 (CTE/unparseable → PG): n=90
+      TPC-DS-IX/Q1, TPC-DS-IX/Q11, TPC-DS-IX/Q14, TPC-DS-IX/Q2, TPC-DS-IX/Q21, TPC-DS-IX/Q23, TPC-DS-IX/Q24, TPC-DS-IX/Q28
+      TPC-DS-IX/Q30, TPC-DS-IX/Q31, TPC-DS-IX/Q33, TPC-DS-IX/Q39, TPC-DS-IX/Q4, TPC-DS-IX/Q41, TPC-DS-IX/Q44, TPC-DS-IX/Q47
+      TPC-DS-IX/Q49, TPC-DS-IX/Q5, TPC-DS-IX/Q51, TPC-DS-IX/Q54, TPC-DS-IX/Q56, TPC-DS-IX/Q57, TPC-DS-IX/Q58, TPC-DS-IX/Q59
+      TPC-DS-IX/Q60, TPC-DS-IX/Q64, TPC-DS-IX/Q65, TPC-DS-IX/Q66, TPC-DS-IX/Q67, TPC-DS-IX/Q71, TPC-DS-IX/Q72, TPC-DS-IX/Q74
+      TPC-DS-IX/Q75, TPC-DS-IX/Q76, TPC-DS-IX/Q77, TPC-DS-IX/Q78, TPC-DS-IX/Q80, TPC-DS-IX/Q81, TPC-DS-IX/Q83, TPC-DS-IX/Q88
+      TPC-DS-IX/Q9, TPC-DS-IX/Q90, TPC-DS-IX/Q93, TPC-DS-IX/Q95, TPC-DS-IX/Q97, TPC-DS-NI/Q1, TPC-DS-NI/Q11, TPC-DS-NI/Q14
+      TPC-DS-NI/Q2, TPC-DS-NI/Q21, TPC-DS-NI/Q23, TPC-DS-NI/Q24, TPC-DS-NI/Q28, TPC-DS-NI/Q30, TPC-DS-NI/Q31, TPC-DS-NI/Q33
+      TPC-DS-NI/Q39, TPC-DS-NI/Q4, TPC-DS-NI/Q41, TPC-DS-NI/Q44, TPC-DS-NI/Q47, TPC-DS-NI/Q49, TPC-DS-NI/Q5, TPC-DS-NI/Q51
+      TPC-DS-NI/Q54, TPC-DS-NI/Q56, TPC-DS-NI/Q57, TPC-DS-NI/Q58, TPC-DS-NI/Q59, TPC-DS-NI/Q60, TPC-DS-NI/Q64, TPC-DS-NI/Q65
+      TPC-DS-NI/Q66, TPC-DS-NI/Q67, TPC-DS-NI/Q71, TPC-DS-NI/Q72, TPC-DS-NI/Q74, TPC-DS-NI/Q75, TPC-DS-NI/Q76, TPC-DS-NI/Q77
+      TPC-DS-NI/Q78, TPC-DS-NI/Q80, TPC-DS-NI/Q81, TPC-DS-NI/Q83, TPC-DS-NI/Q88, TPC-DS-NI/Q9, TPC-DS-NI/Q90, TPC-DS-NI/Q93
+      TPC-DS-NI/Q95, TPC-DS-NI/Q97
+
+  R2 (indexed + n_fkfk≥2 → PG): n=88
+      JOB-IX/Q11a, JOB-IX/Q11b, JOB-IX/Q11c, JOB-IX/Q11d, JOB-IX/Q12a, JOB-IX/Q12b, JOB-IX/Q12c, JOB-IX/Q13a
+      JOB-IX/Q13b, JOB-IX/Q13c, JOB-IX/Q13d, JOB-IX/Q14a, JOB-IX/Q14b, JOB-IX/Q14c, JOB-IX/Q15a, JOB-IX/Q15b
+      JOB-IX/Q15c, JOB-IX/Q15d, JOB-IX/Q16a, JOB-IX/Q16b, JOB-IX/Q16c, JOB-IX/Q16d, JOB-IX/Q17a, JOB-IX/Q17b
+      JOB-IX/Q17c, JOB-IX/Q17d, JOB-IX/Q17e, JOB-IX/Q17f, JOB-IX/Q18a, JOB-IX/Q18b, JOB-IX/Q18c, JOB-IX/Q19a
+      JOB-IX/Q19b, JOB-IX/Q19c, JOB-IX/Q19d, JOB-IX/Q20a, JOB-IX/Q20b, JOB-IX/Q20c, JOB-IX/Q21a, JOB-IX/Q21b
+      JOB-IX/Q21c, JOB-IX/Q22a, JOB-IX/Q22b, JOB-IX/Q22c, JOB-IX/Q22d, JOB-IX/Q23a, JOB-IX/Q23b, JOB-IX/Q23c
+      JOB-IX/Q24a, JOB-IX/Q24b, JOB-IX/Q25a, JOB-IX/Q25b, JOB-IX/Q25c, JOB-IX/Q26a, JOB-IX/Q26b, JOB-IX/Q26c
+      JOB-IX/Q27a, JOB-IX/Q27b, JOB-IX/Q27c, JOB-IX/Q28a, JOB-IX/Q28b, JOB-IX/Q28c, JOB-IX/Q29a, JOB-IX/Q29b
+      JOB-IX/Q29c, JOB-IX/Q30a, JOB-IX/Q30b, JOB-IX/Q30c, JOB-IX/Q31a, JOB-IX/Q31b, JOB-IX/Q31c, JOB-IX/Q33a
+      JOB-IX/Q33b, JOB-IX/Q33c, JOB-IX/Q7a, JOB-IX/Q7b, JOB-IX/Q7c, JOB-IX/Q8a, JOB-IX/Q8b, JOB-IX/Q8c
+      JOB-IX/Q8d, JOB-IX/Q9a, JOB-IX/Q9b, JOB-IX/Q9c, JOB-IX/Q9d, TPC-DS-IX/Q17, TPC-DS-IX/Q25, TPC-DS-IX/Q29
+
+  R3 (n_fkfk=0 + n_tables≥5 → PG): n=56
+      JOB-IX/Q32a, JOB-IX/Q32b, JOB-NI/Q32a, JOB-NI/Q32b, TPC-DS-IX/Q13, TPC-DS-IX/Q18, TPC-DS-IX/Q19, TPC-DS-IX/Q26
+      TPC-DS-IX/Q27, TPC-DS-IX/Q34, TPC-DS-IX/Q38, TPC-DS-IX/Q45, TPC-DS-IX/Q46, TPC-DS-IX/Q48, TPC-DS-IX/Q53, TPC-DS-IX/Q6
+      TPC-DS-IX/Q61, TPC-DS-IX/Q62, TPC-DS-IX/Q63, TPC-DS-IX/Q68, TPC-DS-IX/Q7, TPC-DS-IX/Q73, TPC-DS-IX/Q79, TPC-DS-IX/Q8
+      TPC-DS-IX/Q84, TPC-DS-IX/Q85, TPC-DS-IX/Q87, TPC-DS-IX/Q89, TPC-DS-IX/Q91, TPC-DS-IX/Q99, TPC-DS-NI/Q13, TPC-DS-NI/Q18
+      TPC-DS-NI/Q19, TPC-DS-NI/Q26, TPC-DS-NI/Q27, TPC-DS-NI/Q34, TPC-DS-NI/Q38, TPC-DS-NI/Q45, TPC-DS-NI/Q46, TPC-DS-NI/Q48
+      TPC-DS-NI/Q53, TPC-DS-NI/Q6, TPC-DS-NI/Q61, TPC-DS-NI/Q62, TPC-DS-NI/Q63, TPC-DS-NI/Q68, TPC-DS-NI/Q7, TPC-DS-NI/Q73
+      TPC-DS-NI/Q79, TPC-DS-NI/Q8, TPC-DS-NI/Q84, TPC-DS-NI/Q85, TPC-DS-NI/Q87, TPC-DS-NI/Q89, TPC-DS-NI/Q91, TPC-DS-NI/Q99
+

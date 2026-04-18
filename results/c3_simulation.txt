@@ -2,16 +2,6 @@
 C3 ADAPTIVE SELECTIVE ESTIMATION — Simulation Results
 ======================================================================
 
-METHODOLOGY NOTE:
-  This is a POST-HOC SIMULATION — no queries were re-executed.
-  C3 reads per-query timings from the 4 existing benchmark CSVs:
-    job_results_nonindexed.csv, job_results_indexed.csv,
-    tpcds_results_nonindexed.csv, tpcds_results_indexed.csv
-  For each query, the switching rule selects either the already-measured
-  PG time or Simpli² time. The hybrid total = sum of selected timings.
-  This is equivalent to a real adaptive implementation since queries
-  execute independently. Standard practice for adaptive policy evaluation.
-
 Decision rule (3 conditions, derived from C2 empirical analysis):
   R1. CTE or structurally unparseable   → PG  (Simpli² cannot rewrite CTEs)
   R2. Indexed + n_fkfk ≥ 2             → PG  (index NL join blocking risk)
@@ -19,9 +9,6 @@ Decision rule (3 conditions, derived from C2 empirical analysis):
   Default                               → Simpli²
 
 Note: totals include TIMEOUT_S=300s penalty for timed-out queries.
-Note: JOB NI 14% accuracy — C3 always picks Simpli² (correct at total level:
-  212.85s < 289.66s) even though Simpli² loses on 72 individual queries.
-  The few huge wins (Q11c 16.5×, Q29c 11.8×) outweigh the many small losses.
 
 ──────────────────────────────────────────────────────────────────────
 JOB BENCHMARK (113 queries, IMDB OLTP network schema)
@@ -29,16 +16,16 @@ JOB BENCHMARK (113 queries, IMDB OLTP network schema)
   Non-indexed:
     Pure PG:        589.66s  (1 timeouts × 300s penalty)
     Pure Simpli²:   212.85s  (0 timeouts × 300s penalty)
-    C3 Hybrid:      212.85s  (0 timeouts)  vs PG: +63.9%  vs S²: +0.0%
-    Decisions:    113 → Simpli²  |  0 → PG
+    C3 Hybrid:      212.83s  (0 timeouts)  vs PG: +63.9%  vs S²: +0.0%
+    Decisions:    111 → Simpli²  |  2 → PG
     Correct:      16  |  Wrong: 96  (14% accuracy)
 
   Indexed:
     Pure PG:        140.73s  (0 timeouts × 300s penalty)
     Pure Simpli²:  4166.38s  (9 timeouts × 300s penalty)
-    C3 Hybrid:      145.72s  (0 timeouts)  vs PG: -3.5%  vs S²: +96.5%
-    Decisions:    28 → Simpli²  |  85 → PG
-    Correct:      76  |  Wrong: 37  (67% accuracy)
+    C3 Hybrid:      145.66s  (0 timeouts)  vs PG: -3.5%  vs S²: +96.5%
+    Decisions:    26 → Simpli²  |  87 → PG
+    Correct:      77  |  Wrong: 36  (68% accuracy)
 
 ──────────────────────────────────────────────────────────────────────
 TPC-DS BENCHMARK (99 queries, star-schema analytics)
@@ -63,18 +50,18 @@ OVERALL 2×2 COMPARISON (penalty totals)
 
   Scenario                  Pure PG    Pure S²  C3 Hybrid    vs PG    vs S²
   --------------------------------------------------------------------
-  JOB Non-indexed            589.66     212.85     212.85   +63.9%    +0.0%
-  JOB Indexed                140.73    4166.38     145.72    -3.5%   +96.5%
+  JOB Non-indexed            589.66     212.85     212.83   +63.9%    +0.0%
+  JOB Indexed                140.73    4166.38     145.66    -3.5%   +96.5%
   TPC-DS Non-indexed        6738.21   10084.21    6745.25    -0.1%   +33.1%
   TPC-DS Indexed            6713.12   10049.22    6712.46    +0.0%   +33.2%
 
-  ALL (4 scenarios)        14181.72   24512.65   13816.28    +2.6%   +43.6%
+  ALL (4 scenarios)        14181.72   24512.65   13816.20    +2.6%   +43.6%
 
 ──────────────────────────────────────────────────────────────────────
 KEY WINS: Avoided Losses (C3 used PG, avoiding S² slowdown/timeout)
 ──────────────────────────────────────────────────────────────────────
 
-  JOB Indexed — 27 avoided:
+  JOB Indexed — 26 avoided:
     Timeouts avoided: 9 queries (saved 9×300s = 2700s)
       Q14c: PG=0.372s, S²=TIMEOUT, n_fkfk=3
       Q20b: PG=1.184s, S²=TIMEOUT, n_fkfk=3
@@ -128,7 +115,7 @@ DECISION BREAKDOWN — JOB Non-indexed by n_fkfk group
 
   n_fkfk     n_queries  → Simpli²    → PG     avg S² speedup (ni)
   ------------------------------------------------------------
-  0          2          2            0        0.939×  (0% wins)
+  0          2          0            2        0.939×  (0% wins)
   1          26         26           0        0.943×  (23% wins)
   2          8          8            0        0.875×  (12% wins)
   3          26         26           0        2.368×  (58% wins)

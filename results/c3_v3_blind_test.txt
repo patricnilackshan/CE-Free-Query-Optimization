@@ -1,0 +1,37 @@
+C3-v3 BLIND HELD-OUT TEST (family-based JOB split)
+======================================================================
+
+Tests R2-split refinement (R2a + R2b) on top of R4.
+Reports gain of C3-v3 OVER C3-v2 baseline on held-out queries.
+
+──────────────────────────────────────────────────────────────────────
+PROTOCOL 1 — Fixed split (families 1-22 train, 23-33 blind)
+──────────────────────────────────────────────────────────────────────
+
+  Best on discovery: r2_high=4, T=7
+  Held-out blind JOB only:
+    C3-v2 baseline: 81.12s
+    C3-v3 with R2 split: 81.12s
+    Gain: +0.00s
+
+  Full held-out (blind JOB + all TPC-DS):
+    C3-v2 baseline: 13502.00s
+    C3-v3: 13502.00s
+    Gain: +0.00s
+
+──────────────────────────────────────────────────────────────────────
+PROTOCOL 2 — 20 random family splits (67/33%)
+──────────────────────────────────────────────────────────────────────
+
+  Across 20 random family splits:
+    Mean blind gain over C3-v2: -6.64s ± 21.14s
+    t(19) = -1.41, p > 0.10
+    Splits with positive gain: 0/20
+    Most common chosen (r2_high,T): (4, 7), chosen in 15/20 splits
+
+──────────────────────────────────────────────────────────────────────
+VERDICT
+──────────────────────────────────────────────────────────────────────
+
+  R2 refinement DOES NOT generalise.
+  In-sample gain was overfit. Stick with C3-v2.

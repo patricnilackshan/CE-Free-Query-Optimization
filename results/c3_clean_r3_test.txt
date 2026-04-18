@@ -1,0 +1,46 @@
+R3 CLEANUP TEST — drop 'is_tpcds' hardcode
+======================================================================
+
+Old R3: is_tpcds AND n_fkfk=0 AND n_tables>=5 → PG
+New R3: n_fkfk=0 AND n_tables>=5 → PG  (benchmark-agnostic)
+
+Difference: New R3 also fires on JOB queries with the same
+structural pattern (Q32a, Q32b in our data).
+
+──────────────────────────────────────────────────────────────────────
+IN-SAMPLE COMPARISON
+──────────────────────────────────────────────────────────────────────
+
+  Old R3 (with is_tpcds):    13701.23s
+  New R3 (benchmark-agnostic): 13700.89s
+  Change: +0.34s
+
+  Per-scenario breakdown:
+    Scenario        Old R3     New R3      Change
+    JOB-NI          132.14     131.86   +    0.28
+    JOB-IX          148.22     148.16   +    0.06
+    TPC-DS-NI      6708.65    6708.65   +    0.00
+    TPC-DS-IX      6712.23    6712.23   +    0.00
+
+  Queries that switch from S²→PG under New R3:
+    JOB-NI      32a       PG=  0.0098 S²=  0.1675 → New R3 saves +0.1577s
+    JOB-NI      32b       PG=  0.0773 S²=  0.2040 → New R3 saves +0.1267s
+    JOB-IX      32a       PG=  0.0099 S²=  0.0093 → New R3 saves -0.0006s
+    JOB-IX      32b       PG=  0.0773 S²=  0.1381 → New R3 saves +0.0608s
+
+──────────────────────────────────────────────────────────────────────
+FAMILY-BASED BLIND TEST (20 random splits)
+──────────────────────────────────────────────────────────────────────
+
+  Across 20 random family splits:
+    Mean gain (Old R3 - New R3): +0.1034s ± 0.1620s
+    Splits where new R3 saves time: 6/20
+    Splits where new R3 loses time: 0/20
+    Splits with no change:           14/20
+
+──────────────────────────────────────────────────────────────────────
+VERDICT
+──────────────────────────────────────────────────────────────────────
+
+  New R3 IS BETTER (or tied) on every split AND in aggregate.
+  ADOPT the benchmark-agnostic form. Methodologically cleaner.

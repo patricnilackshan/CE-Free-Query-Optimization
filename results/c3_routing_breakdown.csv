@@ -1,0 +1,425 @@
+benchmark,scenario,query_id,has_cte,n_fkfk,n_tables,rule,rule_label,decision,pg_s,s2_s,c3_s,fallback_used,saving_vs_pure_s2_s,saving_vs_pure_pg_s
+JOB,NI,1a,False,1,5,default,default → S²,simpli2,0.2682,0.2708,0.2708,False,0.0,-0.0026
+JOB,NI,1b,False,1,5,default,default → S²,simpli2,0.1851,0.1921,0.1921,False,0.0,-0.007
+JOB,NI,1c,False,1,5,default,default → S²,simpli2,0.2074,0.2152,0.2152,False,0.0,-0.0078
+JOB,NI,1d,False,1,5,default,default → S²,simpli2,0.1856,0.1921,0.1921,False,0.0,-0.0065
+JOB,NI,2a,False,1,5,default,default → S²,simpli2,0.414,0.402,0.402,False,0.0,0.012
+JOB,NI,2b,False,1,5,default,default → S²,simpli2,0.4033,0.3282,0.3282,False,0.0,0.0751
+JOB,NI,2c,False,1,5,default,default → S²,simpli2,0.4031,0.2741,0.2741,False,0.0,0.129
+JOB,NI,2d,False,1,5,default,default → S²,simpli2,0.4342,0.7752,0.7752,False,0.0,-0.341
+JOB,NI,3a,False,1,4,default,default → S²,simpli2,1.3809,1.3108,1.3108,False,0.0,0.0701
+JOB,NI,3b,False,1,4,default,default → S²,simpli2,0.6544,0.6331,0.6331,False,0.0,0.0213
+JOB,NI,3c,False,1,4,default,default → S²,simpli2,0.9252,0.9307,0.9307,False,0.0,-0.0055
+JOB,NI,4a,False,1,5,default,default → S²,simpli2,0.2969,0.5871,0.5871,False,0.0,-0.2902
+JOB,NI,4b,False,1,5,default,default → S²,simpli2,0.2137,0.2221,0.2221,False,0.0,-0.0084
+JOB,NI,4c,False,1,5,default,default → S²,simpli2,0.3048,0.6716,0.6716,False,0.0,-0.3668
+JOB,NI,5a,False,1,5,default,default → S²,simpli2,0.1533,0.1534,0.1534,False,0.0,-0.0001
+JOB,NI,5b,False,1,5,default,default → S²,simpli2,0.1433,0.1643,0.1643,False,0.0,-0.021
+JOB,NI,5c,False,1,5,default,default → S²,simpli2,0.8528,0.872,0.872,False,0.0,-0.0192
+JOB,NI,6a,False,1,5,default,default → S²,simpli2,1.4026,1.5406,1.5406,False,0.0,-0.138
+JOB,NI,6b,False,1,5,default,default → S²,simpli2,1.4088,1.5651,1.5651,False,0.0,-0.1563
+JOB,NI,6c,False,1,5,default,default → S²,simpli2,1.3346,1.5164,1.5164,False,0.0,-0.1818
+JOB,NI,6d,False,1,5,default,default → S²,simpli2,2.388,1.575,1.575,False,0.0,0.813
+JOB,NI,6e,False,1,5,default,default → S²,simpli2,1.3298,1.5103,1.5103,False,0.0,-0.1805
+JOB,NI,6f,False,1,5,default,default → S²,simpli2,2.2727,3.7196,3.7196,False,0.0,-1.4469
+JOB,NI,7a,False,4,8,default,default → S²,simpli2,8.1112,2.2975,2.2975,False,0.0,5.8137
+JOB,NI,7b,False,4,8,default,default → S²,simpli2,2.0483,1.8989,1.8989,False,0.0,0.1494
+JOB,NI,7c,False,4,8,default,default → S²,simpli2,2.8941,2.5377,2.5377,False,0.0,0.3564
+JOB,NI,8a,False,2,7,default,default → S²,simpli2,1.2881,1.3582,1.3582,False,0.0,-0.0701
+JOB,NI,8b,False,2,7,default,default → S²,simpli2,1.0749,1.4039,1.4039,False,0.0,-0.329
+JOB,NI,8c,False,2,7,default,default → S²,simpli2,2.8868,3.0193,3.0193,False,0.0,-0.1325
+JOB,NI,8d,False,2,7,default,default → S²,simpli2,2.1925,2.5229,2.5229,False,0.0,-0.3304
+JOB,NI,9a,False,2,8,default,default → S²,simpli2,1.6919,2.2065,2.2065,False,0.0,-0.5146
+JOB,NI,9b,False,2,8,default,default → S²,simpli2,1.2693,1.6975,1.6975,False,0.0,-0.4282
+JOB,NI,9c,False,2,8,default,default → S²,simpli2,1.9867,2.233,2.233,False,0.0,-0.2463
+JOB,NI,9d,False,2,8,default,default → S²,simpli2,2.3346,2.2135,2.2135,False,0.0,0.1211
+JOB,NI,10a,False,1,7,default,default → S²,simpli2,1.4564,1.499,1.499,False,0.0,-0.0426
+JOB,NI,10b,False,1,7,default,default → S²,simpli2,1.2873,1.4733,1.4733,False,0.0,-0.186
+JOB,NI,10c,False,1,7,default,default → S²,simpli2,1.8324,1.9319,1.9319,False,0.0,-0.0995
+JOB,NI,11a,False,3,8,default,default → S²,simpli2,3.6157,0.4212,0.4212,False,0.0,3.1945
+JOB,NI,11b,False,3,8,default,default → S²,simpli2,3.4655,0.3329,0.3329,False,0.0,3.1326
+JOB,NI,11c,False,3,8,default,default → S²,simpli2,7.9371,0.482,0.482,False,0.0,7.4551
+JOB,NI,11d,False,3,8,default,default → S²,simpli2,0.2814,0.5603,0.5603,False,0.0,-0.2789
+JOB,NI,12a,False,3,8,default,default → S²,simpli2,0.8351,0.9939,0.9939,False,0.0,-0.1588
+JOB,NI,12b,False,3,8,default,default → S²,simpli2,0.6805,0.8617,0.8617,False,0.0,-0.1812
+JOB,NI,12c,False,3,8,default,default → S²,simpli2,1.0958,1.2176,1.2176,False,0.0,-0.1218
+JOB,NI,13a,False,3,9,default,default → S²,simpli2,3.384,1.3055,1.3055,False,0.0,2.0785
+JOB,NI,13b,False,3,9,default,default → S²,simpli2,1.806,1.2789,1.2789,False,0.0,0.5271
+JOB,NI,13c,False,3,9,default,default → S²,simpli2,1.7585,1.265,1.265,False,0.0,0.4935
+JOB,NI,13d,False,3,9,default,default → S²,simpli2,3.3781,1.4131,1.4131,False,0.0,1.965
+JOB,NI,14a,False,3,8,default,default → S²,simpli2,1.3075,1.3685,1.3685,False,0.0,-0.061
+JOB,NI,14b,False,3,8,default,default → S²,simpli2,1.0983,1.1766,1.1766,False,0.0,-0.0783
+JOB,NI,14c,False,3,8,default,default → S²,simpli2,1.5973,1.505,1.505,False,0.0,0.0923
+JOB,NI,15a,False,6,9,default,default → S²,simpli2,0.7813,1.3311,1.3311,False,0.0,-0.5498
+JOB,NI,15b,False,6,9,default,default → S²,simpli2,0.7728,1.1764,1.1764,False,0.0,-0.4036
+JOB,NI,15c,False,6,9,default,default → S²,simpli2,0.8669,1.9564,1.9564,False,0.0,-1.0895
+JOB,NI,15d,False,6,9,default,default → S²,simpli2,1.3398,3.0575,3.0575,False,0.0,-1.7177
+JOB,NI,16a,False,4,8,default,default → S²,simpli2,1.6499,2.9928,2.9928,False,0.0,-1.3429
+JOB,NI,16b,False,4,8,default,default → S²,simpli2,4.1274,10.4713,10.4713,False,0.0,-6.3439
+JOB,NI,16c,False,4,8,default,default → S²,simpli2,2.4741,6.6272,6.6272,False,0.0,-4.1531
+JOB,NI,16d,False,4,8,default,default → S²,simpli2,2.323,5.6149,5.6149,False,0.0,-3.2919
+JOB,NI,17a,False,3,7,default,default → S²,simpli2,3.8994,2.6717,2.6717,False,0.0,1.2277
+JOB,NI,17b,False,3,7,default,default → S²,simpli2,3.1071,2.5667,2.5667,False,0.0,0.5404
+JOB,NI,17c,False,3,7,default,default → S²,simpli2,2.709,2.5837,2.5837,False,0.0,0.1253
+JOB,NI,17d,False,3,7,default,default → S²,simpli2,2.7618,2.6348,2.6348,False,0.0,0.127
+JOB,NI,17e,False,3,7,default,default → S²,simpli2,3.5994,4.3707,4.3707,False,0.0,-0.7713
+JOB,NI,17f,False,3,7,default,default → S²,simpli2,3.4542,3.053,3.053,False,0.0,0.4012
+JOB,NI,18a,False,3,7,default,default → S²,simpli2,1.966,2.9085,2.9085,False,0.0,-0.9425
+JOB,NI,18b,False,3,7,default,default → S²,simpli2,2.1465,2.3906,2.3906,False,0.0,-0.2441
+JOB,NI,18c,False,3,7,default,default → S²,simpli2,2.5972,3.0227,3.0227,False,0.0,-0.4255
+JOB,NI,19a,False,4,10,default,default → S²,simpli2,2.4501,2.8221,2.8221,False,0.0,-0.372
+JOB,NI,19b,False,4,10,default,default → S²,simpli2,1.9956,2.3387,2.3387,False,0.0,-0.3431
+JOB,NI,19c,False,4,10,default,default → S²,simpli2,2.4272,3.2631,3.2631,False,0.0,-0.8359
+JOB,NI,19d,False,4,10,default,default → S²,simpli2,5.4268,3.0838,3.0838,False,0.0,2.343
+JOB,NI,20a,False,3,10,default,default → S²,simpli2,2.4064,1.967,1.967,False,0.0,0.4394
+JOB,NI,20b,False,3,10,default,default → S²,simpli2,2.1231,1.9714,1.9714,False,0.0,0.1517
+JOB,NI,20c,False,3,10,default,default → S²,simpli2,2.0785,2.3832,2.3832,False,0.0,-0.3047
+JOB,NI,21a,False,6,9,default,default → S²,simpli2,3.1869,1.5468,1.5468,False,0.0,1.6401
+JOB,NI,21b,False,6,9,default,default → S²,simpli2,1.2451,1.0436,1.0436,False,0.0,0.2015
+JOB,NI,21c,False,6,9,default,default → S²,simpli2,1.0183,1.108,1.108,False,0.0,-0.0897
+JOB,NI,22a,False,6,11,default,default → S²,simpli2,1.6377,1.6689,1.6689,False,0.0,-0.0312
+JOB,NI,22b,False,6,11,default,default → S²,simpli2,1.3418,1.5771,1.5771,False,0.0,-0.2353
+JOB,NI,22c,False,6,11,default,default → S²,simpli2,3.168,1.6191,1.6191,False,0.0,1.5489
+JOB,NI,22d,False,6,11,default,default → S²,simpli2,1.9895,1.7572,1.7572,False,0.0,0.2323
+JOB,NI,23a,False,6,11,default,default → S²,simpli2,0.8067,1.3601,1.3601,False,0.0,-0.5534
+JOB,NI,23b,False,6,11,default,default → S²,simpli2,0.777,1.059,1.059,False,0.0,-0.282
+JOB,NI,23c,False,6,11,default,default → S²,simpli2,0.82,1.3506,1.3506,False,0.0,-0.5306
+JOB,NI,24a,False,7,12,default,default → S²,simpli2,2.6151,2.9764,2.9764,False,0.0,-0.3613
+JOB,NI,24b,False,7,12,default,default → S²,simpli2,2.5488,2.9005,2.9005,False,0.0,-0.3517
+JOB,NI,25a,False,6,9,default,default → S²,simpli2,2.3881,2.7404,2.7404,False,0.0,-0.3523
+JOB,NI,25b,False,6,9,default,default → S²,simpli2,2.1858,2.7523,2.7523,False,0.0,-0.5665
+JOB,NI,25c,False,6,9,default,default → S²,simpli2,3.4987,3.3035,3.3035,False,0.0,0.1952
+JOB,NI,26a,False,6,12,default,default → S²,simpli2,1.9241,2.5188,2.5188,False,0.0,-0.5947
+JOB,NI,26b,False,6,12,default,default → S²,simpli2,2.4071,2.5062,2.5062,False,0.0,-0.0991
+JOB,NI,26c,False,6,12,default,default → S²,simpli2,2.4658,2.5556,2.5556,False,0.0,-0.0898
+JOB,NI,27a,False,10,12,default,default → S²,simpli2,1.1843,1.1973,1.1973,False,0.0,-0.013
+JOB,NI,27b,False,10,12,default,default → S²,simpli2,1.1336,1.2083,1.2083,False,0.0,-0.0747
+JOB,NI,27c,False,10,12,default,default → S²,simpli2,1.3208,1.1085,1.1085,False,0.0,0.2123
+JOB,NI,28a,False,10,14,default,default → S²,simpli2,2.3292,1.4071,1.4071,False,0.0,0.9221
+JOB,NI,28b,False,10,14,default,default → S²,simpli2,,1.4881,1.4881,False,0.0,298.5119
+JOB,NI,28c,False,10,14,default,default → S²,simpli2,3.5984,1.5082,1.5082,False,0.0,2.0902
+JOB,NI,29a,False,12,17,default,default → S²,simpli2,10.7428,2.9778,2.9778,False,0.0,7.765
+JOB,NI,29b,False,12,17,default,default → S²,simpli2,6.7374,2.8342,2.8342,False,0.0,3.9032
+JOB,NI,29c,False,12,17,default,default → S²,simpli2,36.7991,3.1271,3.1271,False,0.0,33.672
+JOB,NI,30a,False,10,12,default,default → S²,simpli2,2.6344,2.749,2.749,False,0.0,-0.1146
+JOB,NI,30b,False,10,12,default,default → S²,simpli2,31.6273,2.7802,2.7802,False,0.0,28.8471
+JOB,NI,30c,False,10,12,default,default → S²,simpli2,3.3877,3.1235,3.1235,False,0.0,0.2642
+JOB,NI,31a,False,10,11,default,default → S²,simpli2,2.6673,3.0491,3.0491,False,0.0,-0.3818
+JOB,NI,31b,False,10,11,default,default → S²,simpli2,2.5428,3.0698,3.0698,False,0.0,-0.527
+JOB,NI,31c,False,10,11,default,default → S²,simpli2,3.2662,3.3516,3.3516,False,0.0,-0.0854
+JOB,NI,32a,False,0,6,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.1674,0.1675,0.1674,False,0.0001,0.0
+JOB,NI,32b,False,0,6,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.1791,0.204,0.1791,False,0.0249,0.0
+JOB,NI,33a,False,6,14,default,default → S²,simpli2,0.5111,0.6121,0.6121,False,0.0,-0.101
+JOB,NI,33b,False,6,14,default,default → S²,simpli2,0.7094,0.554,0.554,False,0.0,0.1554
+JOB,NI,33c,False,6,14,default,default → S²,simpli2,0.4521,0.6337,0.6337,False,0.0,-0.1816
+JOB,IX,1a,False,1,5,default,default → S²,simpli2,0.0609,0.2704,0.2704,False,0.0,-0.2095
+JOB,IX,1b,False,1,5,default,default → S²,simpli2,0.0497,0.1891,0.1891,False,0.0,-0.1394
+JOB,IX,1c,False,1,5,default,default → S²,simpli2,0.054,0.2148,0.2148,False,0.0,-0.1608
+JOB,IX,1d,False,1,5,default,default → S²,simpli2,0.0486,0.1907,0.1907,False,0.0,-0.1421
+JOB,IX,2a,False,1,5,default,default → S²,simpli2,0.4538,0.2771,0.2771,False,0.0,0.1767
+JOB,IX,2b,False,1,5,default,default → S²,simpli2,0.3935,0.2141,0.2141,False,0.0,0.1794
+JOB,IX,2c,False,1,5,default,default → S²,simpli2,0.3816,0.0421,0.0421,False,0.0,0.3395
+JOB,IX,2d,False,1,5,default,default → S²,simpli2,0.4616,0.6422,0.6422,False,0.0,-0.1806
+JOB,IX,3a,False,1,4,default,default → S²,simpli2,0.1484,0.1091,0.1091,False,0.0,0.0393
+JOB,IX,3b,False,1,4,default,default → S²,simpli2,0.0671,0.0617,0.0617,False,0.0,0.0054
+JOB,IX,3c,False,1,4,default,default → S²,simpli2,0.2232,0.1783,0.1783,False,0.0,0.0449
+JOB,IX,4a,False,1,5,default,default → S²,simpli2,0.0852,0.4385,0.4385,False,0.0,-0.3533
+JOB,IX,4b,False,1,5,default,default → S²,simpli2,0.0876,0.151,0.151,False,0.0,-0.0634
+JOB,IX,4c,False,1,5,default,default → S²,simpli2,0.0792,0.5157,0.5157,False,0.0,-0.4365
+JOB,IX,5a,False,1,5,default,default → S²,simpli2,0.1296,0.1517,0.1517,False,0.0,-0.0221
+JOB,IX,5b,False,1,5,default,default → S²,simpli2,0.1208,0.145,0.145,False,0.0,-0.0242
+JOB,IX,5c,False,1,5,default,default → S²,simpli2,0.1656,0.8654,0.8654,False,0.0,-0.6998
+JOB,IX,6a,False,1,5,default,default → S²,simpli2,0.0235,0.2132,0.2132,False,0.0,-0.1897
+JOB,IX,6b,False,1,5,default,default → S²,simpli2,0.1497,0.2614,0.2614,False,0.0,-0.1117
+JOB,IX,6c,False,1,5,default,default → S²,simpli2,0.0104,0.2117,0.2117,False,0.0,-0.2013
+JOB,IX,6d,False,1,5,default,default → S²,simpli2,3.2857,0.2617,0.2617,False,0.0,3.024
+JOB,IX,6e,False,1,5,default,default → S²,simpli2,0.0147,0.2117,0.2117,False,0.0,-0.197
+JOB,IX,6f,False,1,5,default,default → S²,simpli2,2.597,3.5348,3.5348,False,0.0,-0.9378
+JOB,IX,7a,False,4,8,R2,indexed + n_fkfk≥2 → PG,pg,0.5796,2.1985,0.5796,False,1.6189,0.0
+JOB,IX,7b,False,4,8,R2,indexed + n_fkfk≥2 → PG,pg,0.1451,1.7868,0.1451,False,1.6417,0.0
+JOB,IX,7c,False,4,8,R2,indexed + n_fkfk≥2 → PG,pg,2.3726,2.4002,2.3726,False,0.0276,0.0
+JOB,IX,8a,False,2,7,R2,indexed + n_fkfk≥2 → PG,pg,0.6594,2.1861,0.6594,False,1.5267,0.0
+JOB,IX,8b,False,2,7,R2,indexed + n_fkfk≥2 → PG,pg,0.1512,2.3505,0.1512,False,2.1993,0.0
+JOB,IX,8c,False,2,7,R2,indexed + n_fkfk≥2 → PG,pg,2.6942,2.9343,2.6942,False,0.2401,0.0
+JOB,IX,8d,False,2,7,R2,indexed + n_fkfk≥2 → PG,pg,0.9691,1.2757,0.9691,False,0.3066,0.0
+JOB,IX,9a,False,2,8,R2,indexed + n_fkfk≥2 → PG,pg,0.2499,3.3983,0.2499,False,3.1484,0.0
+JOB,IX,9b,False,2,8,R2,indexed + n_fkfk≥2 → PG,pg,0.2424,3.0444,0.2424,False,2.802,0.0
+JOB,IX,9c,False,2,8,R2,indexed + n_fkfk≥2 → PG,pg,0.3657,3.394,0.3657,False,3.0283,0.0
+JOB,IX,9d,False,2,8,R2,indexed + n_fkfk≥2 → PG,pg,3.2173,3.377,3.2173,False,0.1597,0.0
+JOB,IX,10a,False,1,7,default,default → S²,simpli2,0.2824,3.1719,3.1719,False,0.0,-2.8895
+JOB,IX,10b,False,1,7,default,default → S²,simpli2,0.1915,1.8943,1.8943,False,0.0,-1.7028
+JOB,IX,10c,False,1,7,default,default → S²,simpli2,1.8474,1.9239,1.9239,False,0.0,-0.0765
+JOB,IX,11a,False,3,8,R2,indexed + n_fkfk≥2 → PG,pg,0.0594,0.3807,0.0594,False,0.3213,0.0
+JOB,IX,11b,False,3,8,R2,indexed + n_fkfk≥2 → PG,pg,0.0282,0.248,0.0282,False,0.2198,0.0
+JOB,IX,11c,False,3,8,R2,indexed + n_fkfk≥2 → PG,pg,1.1657,0.3813,1.1657,False,-0.7844,0.0
+JOB,IX,11d,False,3,8,R2,indexed + n_fkfk≥2 → PG,pg,0.1777,0.2582,0.1777,False,0.0805,0.0
+JOB,IX,12a,False,3,8,R2,indexed + n_fkfk≥2 → PG,pg,0.2766,0.6142,0.2766,False,0.3376,0.0
+JOB,IX,12b,False,3,8,R2,indexed + n_fkfk≥2 → PG,pg,0.0638,0.5156,0.0638,False,0.4518,0.0
+JOB,IX,12c,False,3,8,R2,indexed + n_fkfk≥2 → PG,pg,0.5322,0.7472,0.5322,False,0.215,0.0
+JOB,IX,13a,False,3,9,R2,indexed + n_fkfk≥2 → PG,pg,1.0295,1.1937,1.0295,False,0.1642,0.0
+JOB,IX,13b,False,3,9,R2,indexed + n_fkfk≥2 → PG,pg,0.4962,24.2376,0.4962,False,23.7414,0.0
+JOB,IX,13c,False,3,9,R2,indexed + n_fkfk≥2 → PG,pg,0.4771,6.0627,0.4771,False,5.5856,0.0
+JOB,IX,13d,False,3,9,R2,indexed + n_fkfk≥2 → PG,pg,1.4442,1.3394,1.4442,False,-0.1048,0.0
+JOB,IX,14a,False,3,8,R2,indexed + n_fkfk≥2 → PG,pg,0.1921,84.9006,0.1921,False,84.7085,0.0
+JOB,IX,14b,False,3,8,R2,indexed + n_fkfk≥2 → PG,pg,0.0752,0.597,0.0752,False,0.5218,0.0
+JOB,IX,14c,False,3,8,R2,indexed + n_fkfk≥2 → PG,pg,0.3725,,0.3725,False,299.6275,0.0
+JOB,IX,15a,False,6,9,R2,indexed + n_fkfk≥2 → PG,pg,0.2721,1.2768,0.2721,False,1.0047,0.0
+JOB,IX,15b,False,6,9,R2,indexed + n_fkfk≥2 → PG,pg,0.039,43.9276,0.039,False,43.8886,0.0
+JOB,IX,15c,False,6,9,R2,indexed + n_fkfk≥2 → PG,pg,0.475,1.8587,0.475,False,1.3837,0.0
+JOB,IX,15d,False,6,9,R2,indexed + n_fkfk≥2 → PG,pg,0.4824,1.8413,0.4824,False,1.3589,0.0
+JOB,IX,16a,False,4,8,R2,indexed + n_fkfk≥2 → PG,pg,0.1293,2.8234,0.1293,False,2.6941,0.0
+JOB,IX,16b,False,4,8,R2,indexed + n_fkfk≥2 → PG,pg,12.0834,10.0766,12.0834,False,-2.0068,0.0
+JOB,IX,16c,False,4,8,R2,indexed + n_fkfk≥2 → PG,pg,1.0253,6.1774,1.0253,False,5.1521,0.0
+JOB,IX,16d,False,4,8,R2,indexed + n_fkfk≥2 → PG,pg,0.8317,5.2629,0.8317,False,4.4312,0.0
+JOB,IX,17a,False,3,7,R2,indexed + n_fkfk≥2 → PG,pg,8.0857,2.4495,8.0857,False,-5.6362,0.0
+JOB,IX,17b,False,3,7,R2,indexed + n_fkfk≥2 → PG,pg,3.9739,2.3775,3.9739,False,-1.5964,0.0
+JOB,IX,17c,False,3,7,R2,indexed + n_fkfk≥2 → PG,pg,3.7557,1.0682,3.7557,False,-2.6875,0.0
+JOB,IX,17d,False,3,7,R2,indexed + n_fkfk≥2 → PG,pg,4.0046,1.1424,4.0046,False,-2.8622,0.0
+JOB,IX,17e,False,3,7,R2,indexed + n_fkfk≥2 → PG,pg,6.9894,4.1339,6.9894,False,-2.8555,0.0
+JOB,IX,17f,False,3,7,R2,indexed + n_fkfk≥2 → PG,pg,6.0975,2.8726,6.0975,False,-3.2249,0.0
+JOB,IX,18a,False,3,7,R2,indexed + n_fkfk≥2 → PG,pg,2.0769,0.6907,2.0769,False,-1.3862,0.0
+JOB,IX,18b,False,3,7,R2,indexed + n_fkfk≥2 → PG,pg,0.2013,2.0214,0.2013,False,1.8201,0.0
+JOB,IX,18c,False,3,7,R2,indexed + n_fkfk≥2 → PG,pg,2.6841,2.4169,2.6841,False,-0.2672,0.0
+JOB,IX,19a,False,4,10,R2,indexed + n_fkfk≥2 → PG,pg,0.2653,46.045,0.2653,False,45.7797,0.0
+JOB,IX,19b,False,4,10,R2,indexed + n_fkfk≥2 → PG,pg,0.1394,11.0296,0.1394,False,10.8902,0.0
+JOB,IX,19c,False,4,10,R2,indexed + n_fkfk≥2 → PG,pg,0.3977,2.9947,0.3977,False,2.597,0.0
+JOB,IX,19d,False,4,10,R2,indexed + n_fkfk≥2 → PG,pg,10.5847,3.7795,10.5847,False,-6.8052,0.0
+JOB,IX,20a,False,3,10,R2,indexed + n_fkfk≥2 → PG,pg,1.4966,0.6363,1.4966,False,-0.8603,0.0
+JOB,IX,20b,False,3,10,R2,indexed + n_fkfk≥2 → PG,pg,1.1836,,1.1836,False,298.8164,0.0
+JOB,IX,20c,False,3,10,R2,indexed + n_fkfk≥2 → PG,pg,0.6484,2.2515,0.6484,False,1.6031,0.0
+JOB,IX,21a,False,6,9,R2,indexed + n_fkfk≥2 → PG,pg,0.0792,0.3838,0.0792,False,0.3046,0.0
+JOB,IX,21b,False,6,9,R2,indexed + n_fkfk≥2 → PG,pg,0.0673,0.2919,0.0673,False,0.2246,0.0
+JOB,IX,21c,False,6,9,R2,indexed + n_fkfk≥2 → PG,pg,0.0689,0.5816,0.0689,False,0.5127,0.0
+JOB,IX,22a,False,6,11,R2,indexed + n_fkfk≥2 → PG,pg,0.3653,260.7911,0.3653,False,260.4258,0.0
+JOB,IX,22b,False,6,11,R2,indexed + n_fkfk≥2 → PG,pg,0.2128,7.1393,0.2128,False,6.9265,0.0
+JOB,IX,22c,False,6,11,R2,indexed + n_fkfk≥2 → PG,pg,1.5299,,1.5299,False,298.4701,0.0
+JOB,IX,22d,False,6,11,R2,indexed + n_fkfk≥2 → PG,pg,0.6308,,0.6308,False,299.3692,0.0
+JOB,IX,23a,False,6,11,R2,indexed + n_fkfk≥2 → PG,pg,0.2517,1.3447,0.2517,False,1.093,0.0
+JOB,IX,23b,False,6,11,R2,indexed + n_fkfk≥2 → PG,pg,0.0824,52.9413,0.0824,False,52.8589,0.0
+JOB,IX,23c,False,6,11,R2,indexed + n_fkfk≥2 → PG,pg,0.3159,1.32,0.3159,False,1.0041,0.0
+JOB,IX,24a,False,7,12,R2,indexed + n_fkfk≥2 → PG,pg,0.5069,50.8637,0.5069,False,50.3568,0.0
+JOB,IX,24b,False,7,12,R2,indexed + n_fkfk≥2 → PG,pg,0.3666,16.1997,0.3666,False,15.8331,0.0
+JOB,IX,25a,False,6,9,R2,indexed + n_fkfk≥2 → PG,pg,1.8501,2.3239,1.8501,False,0.4738,0.0
+JOB,IX,25b,False,6,9,R2,indexed + n_fkfk≥2 → PG,pg,0.2201,3.6376,0.2201,False,3.4175,0.0
+JOB,IX,25c,False,6,9,R2,indexed + n_fkfk≥2 → PG,pg,5.0782,2.5374,5.0782,False,-2.5408,0.0
+JOB,IX,26a,False,6,12,R2,indexed + n_fkfk≥2 → PG,pg,1.1301,14.0064,1.1301,False,12.8763,0.0
+JOB,IX,26b,False,6,12,R2,indexed + n_fkfk≥2 → PG,pg,0.1543,3.023,0.1543,False,2.8687,0.0
+JOB,IX,26c,False,6,12,R2,indexed + n_fkfk≥2 → PG,pg,3.3986,2.3683,3.3986,False,-1.0303,0.0
+JOB,IX,27a,False,10,12,R2,indexed + n_fkfk≥2 → PG,pg,0.1246,0.1936,0.1246,False,0.069,0.0
+JOB,IX,27b,False,10,12,R2,indexed + n_fkfk≥2 → PG,pg,0.1097,1.4475,0.1097,False,1.3378,0.0
+JOB,IX,27c,False,10,12,R2,indexed + n_fkfk≥2 → PG,pg,0.1284,0.1945,0.1284,False,0.0661,0.0
+JOB,IX,28a,False,10,14,R2,indexed + n_fkfk≥2 → PG,pg,0.9756,,0.9756,False,299.0244,0.0
+JOB,IX,28b,False,10,14,R2,indexed + n_fkfk≥2 → PG,pg,0.6857,,0.6857,False,299.3143,0.0
+JOB,IX,28c,False,10,14,R2,indexed + n_fkfk≥2 → PG,pg,1.2401,,1.2401,False,298.7599,0.0
+JOB,IX,29a,False,12,17,R2,indexed + n_fkfk≥2 → PG,pg,3.1951,19.4808,3.1951,False,16.2857,0.0
+JOB,IX,29b,False,12,17,R2,indexed + n_fkfk≥2 → PG,pg,3.0821,9.5261,3.0821,False,6.444,0.0
+JOB,IX,29c,False,12,17,R2,indexed + n_fkfk≥2 → PG,pg,11.0517,,11.0517,False,288.9483,0.0
+JOB,IX,30a,False,10,12,R2,indexed + n_fkfk≥2 → PG,pg,2.0653,285.8849,2.0653,False,283.8196,0.0
+JOB,IX,30b,False,10,12,R2,indexed + n_fkfk≥2 → PG,pg,0.3734,3.7645,0.3734,False,3.3911,0.0
+JOB,IX,30c,False,10,12,R2,indexed + n_fkfk≥2 → PG,pg,1.9004,,1.9004,False,298.0996,0.0
+JOB,IX,31a,False,10,11,R2,indexed + n_fkfk≥2 → PG,pg,0.239,131.4973,0.239,False,131.2583,0.0
+JOB,IX,31b,False,10,11,R2,indexed + n_fkfk≥2 → PG,pg,0.1811,8.2475,0.1811,False,8.0664,0.0
+JOB,IX,31c,False,10,11,R2,indexed + n_fkfk≥2 → PG,pg,0.3814,259.1441,0.3814,False,258.7627,0.0
+JOB,IX,32a,False,0,6,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.0106,0.0103,0.0106,False,-0.0003,0.0
+JOB,IX,32b,False,0,6,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.0804,0.1376,0.0804,False,0.0572,0.0
+JOB,IX,33a,False,6,14,R2,indexed + n_fkfk≥2 → PG,pg,0.458,0.6029,0.458,False,0.1449,0.0
+JOB,IX,33b,False,6,14,R2,indexed + n_fkfk≥2 → PG,pg,0.4293,0.5493,0.4293,False,0.12,0.0
+JOB,IX,33c,False,6,14,R2,indexed + n_fkfk≥2 → PG,pg,0.3382,0.6262,0.3382,False,0.288,0.0
+TPC-DS,NI,1,True,,,R1,CTE/unparseable → PG,pg,195.1306,195.688,195.1306,False,0.5574,0.0
+TPC-DS,NI,2,True,,,R1,CTE/unparseable → PG,pg,0.6,0.5747,0.6,False,-0.0253,0.0
+TPC-DS,NI,3,False,0,3,default,default → S²,simpli2,0.0267,0.0219,0.0219,False,0.0,0.0048
+TPC-DS,NI,4,True,,,R1,CTE/unparseable → PG,pg,,,,True,0.0,0.0
+TPC-DS,NI,5,True,,,R1,CTE/unparseable → PG,pg,,,,True,0.0,0.0
+TPC-DS,NI,6,False,0,5,R3,n_fkfk=0 + n_tables≥5 → PG,pg,97.2833,97.5963,97.2833,False,0.313,0.0
+TPC-DS,NI,7,False,0,5,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.7722,0.7656,0.7722,False,-0.0066,0.0
+TPC-DS,NI,8,False,0,6,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.0707,0.0702,0.0707,False,-0.0005,0.0
+TPC-DS,NI,9,False,,,R1,CTE/unparseable → PG,pg,3.0771,3.0878,3.0771,False,0.0107,0.0
+TPC-DS,NI,10,False,0,3,default,default → S²,simpli2,7.4299,9.9189,9.9189,False,0.0,-2.489
+TPC-DS,NI,11,True,,,R1,CTE/unparseable → PG,pg,,,,True,0.0,0.0
+TPC-DS,NI,12,False,0,3,default,default → S²,simpli2,,,,True,0.0,0.0
+TPC-DS,NI,13,False,0,6,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.4655,0.4665,0.4655,False,0.001,0.0
+TPC-DS,NI,14,True,,,R1,CTE/unparseable → PG,pg,27.3592,8.6542,27.3592,False,-18.705,0.0
+TPC-DS,NI,15,False,0,4,default,default → S²,simpli2,0.1477,0.1484,0.1484,False,0.0,-0.0007
+TPC-DS,NI,16,False,0,4,default,default → S²,simpli2,,,,True,0.0,0.0
+TPC-DS,NI,17,False,2,8,default,default → S²,simpli2,0.7261,0.4446,0.4446,False,0.0,0.2815
+TPC-DS,NI,18,False,0,7,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.3473,0.3454,0.3473,False,-0.0019,0.0
+TPC-DS,NI,19,False,0,6,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.2249,0.2256,0.2249,False,0.0007,0.0
+TPC-DS,NI,20,False,0,3,default,default → S²,simpli2,,,,True,0.0,0.0
+TPC-DS,NI,21,False,,,R1,CTE/unparseable → PG,pg,,,,True,0.0,0.0
+TPC-DS,NI,22,False,0,3,default,default → S²,simpli2,4.9589,4.9248,4.9248,False,0.0,0.0341
+TPC-DS,NI,23,True,,,R1,CTE/unparseable → PG,pg,8.6165,8.6298,8.6165,False,0.0133,0.0
+TPC-DS,NI,24,True,,,R1,CTE/unparseable → PG,pg,0.3595,0.3614,0.3595,False,0.0019,0.0
+TPC-DS,NI,25,False,2,8,default,default → S²,simpli2,1.1163,1.0636,1.0636,False,0.0,0.0527
+TPC-DS,NI,26,False,0,5,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.3213,0.3189,0.3213,False,-0.0024,0.0
+TPC-DS,NI,27,False,0,5,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.6743,0.6728,0.6743,False,-0.0015,0.0
+TPC-DS,NI,28,False,,,R1,CTE/unparseable → PG,pg,2.3728,2.3694,2.3728,False,-0.0034,0.0
+TPC-DS,NI,29,False,2,8,default,default → S²,simpli2,0.693,0.1952,0.1952,False,0.0,0.4978
+TPC-DS,NI,30,True,,,R1,CTE/unparseable → PG,pg,14.023,14.0234,14.023,False,0.0004,0.0
+TPC-DS,NI,31,True,,,R1,CTE/unparseable → PG,pg,9.396,9.3669,9.396,False,-0.0291,0.0
+TPC-DS,NI,32,False,0,3,default,default → S²,simpli2,,,,True,0.0,0.0
+TPC-DS,NI,33,True,,,R1,CTE/unparseable → PG,pg,0.4338,0.4338,0.4338,False,0.0,0.0
+TPC-DS,NI,34,False,0,6,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.171,,0.171,False,299.829,0.0
+TPC-DS,NI,35,False,0,3,default,default → S²,simpli2,1.6028,7.0066,7.0066,False,0.0,-5.4038
+TPC-DS,NI,36,False,0,4,default,default → S²,simpli2,,,,True,0.0,0.0
+TPC-DS,NI,37,False,0,4,default,default → S²,simpli2,,,,True,0.0,0.0
+TPC-DS,NI,38,False,0,5,R3,n_fkfk=0 + n_tables≥5 → PG,pg,1.4489,,1.4489,False,298.5511,0.0
+TPC-DS,NI,39,True,,,R1,CTE/unparseable → PG,pg,6.4682,6.4243,6.4682,False,-0.0439,0.0
+TPC-DS,NI,40,False,0,4,default,default → S²,simpli2,,,,True,0.0,0.0
+TPC-DS,NI,41,False,,,R1,CTE/unparseable → PG,pg,1.5201,1.4841,1.5201,False,-0.036,0.0
+TPC-DS,NI,42,False,0,3,default,default → S²,simpli2,0.2186,0.2172,0.2172,False,0.0,0.0014
+TPC-DS,NI,43,False,0,3,default,default → S²,simpli2,0.3582,0.3537,0.3537,False,0.0,0.0045
+TPC-DS,NI,44,False,,,R1,CTE/unparseable → PG,pg,0.8404,0.8162,0.8404,False,-0.0242,0.0
+TPC-DS,NI,45,False,0,5,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.0999,0.0991,0.0999,False,-0.0008,0.0
+TPC-DS,NI,46,False,0,9,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.3479,,0.3479,False,299.6521,0.0
+TPC-DS,NI,47,True,,,R1,CTE/unparseable → PG,pg,1.6076,1.5881,1.6076,False,-0.0195,0.0
+TPC-DS,NI,48,False,0,5,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.5382,0.5336,0.5382,False,-0.0046,0.0
+TPC-DS,NI,49,False,,,R1,CTE/unparseable → PG,pg,0.0857,0.0829,0.0857,False,-0.0028,0.0
+TPC-DS,NI,50,False,1,5,default,default → S²,simpli2,0.0487,0.0482,0.0482,False,0.0,0.0005
+TPC-DS,NI,51,False,,,R1,CTE/unparseable → PG,pg,1.5443,1.5333,1.5443,False,-0.011,0.0
+TPC-DS,NI,52,False,0,3,default,default → S²,simpli2,0.2202,0.2198,0.2198,False,0.0,0.0004
+TPC-DS,NI,53,False,0,6,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.1266,,0.1266,False,299.8734,0.0
+TPC-DS,NI,54,True,,,R1,CTE/unparseable → PG,pg,14.8394,14.8141,14.8394,False,-0.0253,0.0
+TPC-DS,NI,55,False,0,3,default,default → S²,simpli2,0.0498,0.0497,0.0497,False,0.0,0.0001
+TPC-DS,NI,56,True,,,R1,CTE/unparseable → PG,pg,0.1726,0.4388,0.1726,False,0.2662,0.0
+TPC-DS,NI,57,True,,,R1,CTE/unparseable → PG,pg,0.9403,0.932,0.9403,False,-0.0083,0.0
+TPC-DS,NI,58,True,,,R1,CTE/unparseable → PG,pg,0.4295,1.0426,0.4295,False,0.6131,0.0
+TPC-DS,NI,59,True,,,R1,CTE/unparseable → PG,pg,0.9008,0.775,0.9008,False,-0.1258,0.0
+TPC-DS,NI,60,True,,,R1,CTE/unparseable → PG,pg,0.5117,0.4717,0.5117,False,-0.04,0.0
+TPC-DS,NI,61,False,0,7,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.1596,,0.1596,False,299.8404,0.0
+TPC-DS,NI,62,False,0,5,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.1404,0.1406,0.1404,False,0.0002,0.0
+TPC-DS,NI,63,False,0,6,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.1262,,0.1262,False,299.8738,0.0
+TPC-DS,NI,64,True,,,R1,CTE/unparseable → PG,pg,0.4005,0.3984,0.4005,False,-0.0021,0.0
+TPC-DS,NI,65,False,,,R1,CTE/unparseable → PG,pg,0.9118,0.9228,0.9118,False,0.011,0.0
+TPC-DS,NI,66,False,,,R1,CTE/unparseable → PG,pg,0.2441,0.2445,0.2441,False,0.0004,0.0
+TPC-DS,NI,67,False,,,R1,CTE/unparseable → PG,pg,1.4771,1.4834,1.4771,False,0.0063,0.0
+TPC-DS,NI,68,False,0,10,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.1879,,0.1879,False,299.8121,0.0
+TPC-DS,NI,69,False,0,3,default,default → S²,simpli2,0.6426,0.6628,0.6628,False,0.0,-0.0202
+TPC-DS,NI,70,False,0,3,default,default → S²,simpli2,,,,True,0.0,0.0
+TPC-DS,NI,71,False,,,R1,CTE/unparseable → PG,pg,0.2975,0.3004,0.2975,False,0.0029,0.0
+TPC-DS,NI,72,False,,,R1,CTE/unparseable → PG,pg,0.3314,60.947,0.3314,False,60.6156,0.0
+TPC-DS,NI,73,False,0,6,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.1523,,0.1523,False,299.8477,0.0
+TPC-DS,NI,74,True,,,R1,CTE/unparseable → PG,pg,,,,True,0.0,0.0
+TPC-DS,NI,75,False,,,R1,CTE/unparseable → PG,pg,1.0739,1.0514,1.0739,False,-0.0225,0.0
+TPC-DS,NI,76,False,,,R1,CTE/unparseable → PG,pg,0.3661,0.3646,0.3661,False,-0.0015,0.0
+TPC-DS,NI,77,True,,,R1,CTE/unparseable → PG,pg,,,,True,0.0,0.0
+TPC-DS,NI,78,True,,,R1,CTE/unparseable → PG,pg,2.0029,2.1121,2.0029,False,0.1092,0.0
+TPC-DS,NI,79,False,0,8,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.2578,,0.2578,False,299.7422,0.0
+TPC-DS,NI,80,True,,,R1,CTE/unparseable → PG,pg,,,,True,0.0,0.0
+TPC-DS,NI,81,True,,,R1,CTE/unparseable → PG,pg,11.0947,11.0302,11.0947,False,-0.0645,0.0
+TPC-DS,NI,82,False,0,4,default,default → S²,simpli2,,,,True,0.0,0.0
+TPC-DS,NI,83,True,,,R1,CTE/unparseable → PG,pg,0.1102,0.1902,0.1102,False,0.08,0.0
+TPC-DS,NI,84,False,0,6,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.0409,0.0411,0.0409,False,0.0002,0.0
+TPC-DS,NI,85,False,0,8,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.0786,0.0781,0.0786,False,-0.0005,0.0
+TPC-DS,NI,86,False,0,3,default,default → S²,simpli2,,,,True,0.0,0.0
+TPC-DS,NI,87,False,0,5,R3,n_fkfk=0 + n_tables≥5 → PG,pg,1.4302,,1.4302,False,298.5698,0.0
+TPC-DS,NI,88,False,,,R1,CTE/unparseable → PG,pg,3.4208,3.4273,3.4208,False,0.0065,0.0
+TPC-DS,NI,89,False,0,11,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.2757,,0.2757,False,299.7243,0.0
+TPC-DS,NI,90,False,,,R1,CTE/unparseable → PG,pg,0.1159,0.1162,0.1159,False,0.0003,0.0
+TPC-DS,NI,91,False,0,7,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.0325,0.0326,0.0325,False,0.0001,0.0
+TPC-DS,NI,92,False,0,3,default,default → S²,simpli2,,,,True,0.0,0.0
+TPC-DS,NI,93,False,,,R1,CTE/unparseable → PG,pg,0.0587,0.3125,0.0587,False,0.2538,0.0
+TPC-DS,NI,94,False,0,4,default,default → S²,simpli2,,,,True,0.0,0.0
+TPC-DS,NI,95,True,,,R1,CTE/unparseable → PG,pg,,,,True,0.0,0.0
+TPC-DS,NI,96,False,0,4,default,default → S²,simpli2,0.1592,0.158,0.158,False,0.0,0.0012
+TPC-DS,NI,97,True,,,R1,CTE/unparseable → PG,pg,0.6206,0.6171,0.6206,False,-0.0035,0.0
+TPC-DS,NI,98,False,0,3,default,default → S²,simpli2,,,,True,0.0,0.0
+TPC-DS,NI,99,False,0,5,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.2847,0.2771,0.2847,False,-0.0076,0.0
+TPC-DS,IX,1,True,,,R1,CTE/unparseable → PG,pg,194.5549,195.3541,194.5549,False,0.7992,0.0
+TPC-DS,IX,2,True,,,R1,CTE/unparseable → PG,pg,0.5945,0.5738,0.5945,False,-0.0207,0.0
+TPC-DS,IX,3,False,0,3,default,default → S²,simpli2,0.0267,0.0217,0.0217,False,0.0,0.005
+TPC-DS,IX,4,True,,,R1,CTE/unparseable → PG,pg,,,,True,0.0,0.0
+TPC-DS,IX,5,True,,,R1,CTE/unparseable → PG,pg,,,,True,0.0,0.0
+TPC-DS,IX,6,False,0,5,R3,n_fkfk=0 + n_tables≥5 → PG,pg,97.8996,97.305,97.8996,False,-0.5946,0.0
+TPC-DS,IX,7,False,0,5,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.5757,0.5678,0.5757,False,-0.0079,0.0
+TPC-DS,IX,8,False,0,6,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.0714,0.0707,0.0714,False,-0.0007,0.0
+TPC-DS,IX,9,False,,,R1,CTE/unparseable → PG,pg,3.0729,3.0867,3.0729,False,0.0138,0.0
+TPC-DS,IX,10,False,0,3,default,default → S²,simpli2,0.4238,0.4243,0.4243,False,0.0,-0.0005
+TPC-DS,IX,11,True,,,R1,CTE/unparseable → PG,pg,,,,True,0.0,0.0
+TPC-DS,IX,12,False,0,3,default,default → S²,simpli2,,,,True,0.0,0.0
+TPC-DS,IX,13,False,0,6,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.4653,0.4663,0.4653,False,0.001,0.0
+TPC-DS,IX,14,True,,,R1,CTE/unparseable → PG,pg,27.1248,8.3964,27.1248,False,-18.7284,0.0
+TPC-DS,IX,15,False,0,4,default,default → S²,simpli2,0.0994,0.0988,0.0988,False,0.0,0.0006
+TPC-DS,IX,16,False,0,4,default,default → S²,simpli2,,,,True,0.0,0.0
+TPC-DS,IX,17,False,2,8,R2,indexed + n_fkfk≥2 → PG,pg,0.2018,0.1653,0.2018,False,-0.0365,0.0
+TPC-DS,IX,18,False,0,7,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.3871,0.3848,0.3871,False,-0.0023,0.0
+TPC-DS,IX,19,False,0,6,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.2248,0.2249,0.2248,False,0.0001,0.0
+TPC-DS,IX,20,False,0,3,default,default → S²,simpli2,,,,True,0.0,0.0
+TPC-DS,IX,21,False,,,R1,CTE/unparseable → PG,pg,,,,True,0.0,0.0
+TPC-DS,IX,22,False,0,3,default,default → S²,simpli2,4.985,4.9693,4.9693,False,0.0,0.0157
+TPC-DS,IX,23,True,,,R1,CTE/unparseable → PG,pg,8.412,8.4922,8.412,False,0.0802,0.0
+TPC-DS,IX,24,True,,,R1,CTE/unparseable → PG,pg,0.0246,0.0234,0.0246,False,-0.0012,0.0
+TPC-DS,IX,25,False,2,8,R2,indexed + n_fkfk≥2 → PG,pg,0.3028,0.2907,0.3028,False,-0.0121,0.0
+TPC-DS,IX,26,False,0,5,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.3505,0.3468,0.3505,False,-0.0037,0.0
+TPC-DS,IX,27,False,0,5,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.6745,0.6704,0.6745,False,-0.0041,0.0
+TPC-DS,IX,28,False,,,R1,CTE/unparseable → PG,pg,2.3702,2.3704,2.3702,False,0.0002,0.0
+TPC-DS,IX,29,False,2,8,R2,indexed + n_fkfk≥2 → PG,pg,0.187,0.1416,0.187,False,-0.0454,0.0
+TPC-DS,IX,30,True,,,R1,CTE/unparseable → PG,pg,13.9597,13.9495,13.9597,False,-0.0102,0.0
+TPC-DS,IX,31,True,,,R1,CTE/unparseable → PG,pg,9.3841,9.4116,9.3841,False,0.0275,0.0
+TPC-DS,IX,32,False,0,3,default,default → S²,simpli2,,,,True,0.0,0.0
+TPC-DS,IX,33,True,,,R1,CTE/unparseable → PG,pg,0.3366,0.339,0.3366,False,0.0024,0.0
+TPC-DS,IX,34,False,0,6,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.1713,,0.1713,False,299.8287,0.0
+TPC-DS,IX,35,False,0,3,default,default → S²,simpli2,1.2245,0.6076,0.6076,False,0.0,0.6169
+TPC-DS,IX,36,False,0,4,default,default → S²,simpli2,,,,True,0.0,0.0
+TPC-DS,IX,37,False,0,4,default,default → S²,simpli2,,,,True,0.0,0.0
+TPC-DS,IX,38,False,0,5,R3,n_fkfk=0 + n_tables≥5 → PG,pg,1.5206,,1.5206,False,298.4794,0.0
+TPC-DS,IX,39,True,,,R1,CTE/unparseable → PG,pg,6.3812,6.4237,6.3812,False,0.0425,0.0
+TPC-DS,IX,40,False,0,4,default,default → S²,simpli2,,,,True,0.0,0.0
+TPC-DS,IX,41,False,,,R1,CTE/unparseable → PG,pg,1.4977,1.5047,1.4977,False,0.007,0.0
+TPC-DS,IX,42,False,0,3,default,default → S²,simpli2,0.2187,0.2185,0.2185,False,0.0,0.0002
+TPC-DS,IX,43,False,0,3,default,default → S²,simpli2,0.3551,0.3536,0.3536,False,0.0,0.0015
+TPC-DS,IX,44,False,,,R1,CTE/unparseable → PG,pg,0.7053,0.6862,0.7053,False,-0.0191,0.0
+TPC-DS,IX,45,False,0,5,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.0998,0.1003,0.0998,False,0.0005,0.0
+TPC-DS,IX,46,False,0,9,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.3449,,0.3449,False,299.6551,0.0
+TPC-DS,IX,47,True,,,R1,CTE/unparseable → PG,pg,1.6026,1.5958,1.6026,False,-0.0068,0.0
+TPC-DS,IX,48,False,0,5,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.536,0.5351,0.536,False,-0.0009,0.0
+TPC-DS,IX,49,False,,,R1,CTE/unparseable → PG,pg,0.1102,0.0847,0.1102,False,-0.0255,0.0
+TPC-DS,IX,50,False,1,5,default,default → S²,simpli2,0.0487,0.048,0.048,False,0.0,0.0007
+TPC-DS,IX,51,False,,,R1,CTE/unparseable → PG,pg,1.5272,1.5256,1.5272,False,-0.0016,0.0
+TPC-DS,IX,52,False,0,3,default,default → S²,simpli2,0.227,0.2228,0.2228,False,0.0,0.0042
+TPC-DS,IX,53,False,0,6,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.1251,,0.1251,False,299.8749,0.0
+TPC-DS,IX,54,True,,,R1,CTE/unparseable → PG,pg,0.0393,0.0392,0.0393,False,-0.0001,0.0
+TPC-DS,IX,55,False,0,3,default,default → S²,simpli2,0.0499,0.05,0.05,False,0.0,-0.0001
+TPC-DS,IX,56,True,,,R1,CTE/unparseable → PG,pg,0.1597,0.3314,0.1597,False,0.1717,0.0
+TPC-DS,IX,57,True,,,R1,CTE/unparseable → PG,pg,1.1201,1.1161,1.1201,False,-0.004,0.0
+TPC-DS,IX,58,True,,,R1,CTE/unparseable → PG,pg,0.0853,1.0515,0.0853,False,0.9662,0.0
+TPC-DS,IX,59,True,,,R1,CTE/unparseable → PG,pg,0.8954,0.7673,0.8954,False,-0.1281,0.0
+TPC-DS,IX,60,True,,,R1,CTE/unparseable → PG,pg,0.4477,0.3965,0.4477,False,-0.0512,0.0
+TPC-DS,IX,61,False,0,7,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.0433,,0.0433,False,299.9567,0.0
+TPC-DS,IX,62,False,0,5,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.1407,0.1417,0.1407,False,0.001,0.0
+TPC-DS,IX,63,False,0,6,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.126,,0.126,False,299.874,0.0
+TPC-DS,IX,64,True,,,R1,CTE/unparseable → PG,pg,0.4469,0.4569,0.4469,False,0.01,0.0
+TPC-DS,IX,65,False,,,R1,CTE/unparseable → PG,pg,0.9101,0.914,0.9101,False,0.0039,0.0
+TPC-DS,IX,66,False,,,R1,CTE/unparseable → PG,pg,0.2162,0.2146,0.2162,False,-0.0016,0.0
+TPC-DS,IX,67,False,,,R1,CTE/unparseable → PG,pg,1.4712,1.4881,1.4712,False,0.0169,0.0
+TPC-DS,IX,68,False,0,10,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.1827,,0.1827,False,299.8173,0.0
+TPC-DS,IX,69,False,0,3,default,default → S²,simpli2,0.1373,0.1298,0.1298,False,0.0,0.0075
+TPC-DS,IX,70,False,0,3,default,default → S²,simpli2,,,,True,0.0,0.0
+TPC-DS,IX,71,False,,,R1,CTE/unparseable → PG,pg,0.173,0.1721,0.173,False,-0.0009,0.0
+TPC-DS,IX,72,False,,,R1,CTE/unparseable → PG,pg,2.9542,61.8124,2.9542,False,58.8582,0.0
+TPC-DS,IX,73,False,0,6,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.1531,,0.1531,False,299.8469,0.0
+TPC-DS,IX,74,True,,,R1,CTE/unparseable → PG,pg,,,,True,0.0,0.0
+TPC-DS,IX,75,False,,,R1,CTE/unparseable → PG,pg,1.0766,1.062,1.0766,False,-0.0146,0.0
+TPC-DS,IX,76,False,,,R1,CTE/unparseable → PG,pg,0.1343,0.1346,0.1343,False,0.0003,0.0
+TPC-DS,IX,77,True,,,R1,CTE/unparseable → PG,pg,,,,True,0.0,0.0
+TPC-DS,IX,78,True,,,R1,CTE/unparseable → PG,pg,2.0821,1.8351,2.0821,False,-0.247,0.0
+TPC-DS,IX,79,False,0,8,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.2626,,0.2626,False,299.7374,0.0
+TPC-DS,IX,80,True,,,R1,CTE/unparseable → PG,pg,,,,True,0.0,0.0
+TPC-DS,IX,81,True,,,R1,CTE/unparseable → PG,pg,11.0672,11.0918,11.0672,False,0.0246,0.0
+TPC-DS,IX,82,False,0,4,default,default → S²,simpli2,,,,True,0.0,0.0
+TPC-DS,IX,83,True,,,R1,CTE/unparseable → PG,pg,0.0769,0.192,0.0769,False,0.1151,0.0
+TPC-DS,IX,84,False,0,6,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.0232,0.0237,0.0232,False,0.0005,0.0
+TPC-DS,IX,85,False,0,8,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.0861,0.0852,0.0861,False,-0.0009,0.0
+TPC-DS,IX,86,False,0,3,default,default → S²,simpli2,,,,True,0.0,0.0
+TPC-DS,IX,87,False,0,5,R3,n_fkfk=0 + n_tables≥5 → PG,pg,1.5079,,1.5079,False,298.4921,0.0
+TPC-DS,IX,88,False,,,R1,CTE/unparseable → PG,pg,2.2201,2.2442,2.2201,False,0.0241,0.0
+TPC-DS,IX,89,False,0,11,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.2781,,0.2781,False,299.7219,0.0
+TPC-DS,IX,90,False,,,R1,CTE/unparseable → PG,pg,0.1167,0.1161,0.1167,False,-0.0006,0.0
+TPC-DS,IX,91,False,0,7,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.0191,0.019,0.0191,False,-0.0001,0.0
+TPC-DS,IX,92,False,0,3,default,default → S²,simpli2,,,,True,0.0,0.0
+TPC-DS,IX,93,False,,,R1,CTE/unparseable → PG,pg,0.0595,0.3294,0.0595,False,0.2699,0.0
+TPC-DS,IX,94,False,0,4,default,default → S²,simpli2,,,,True,0.0,0.0
+TPC-DS,IX,95,True,,,R1,CTE/unparseable → PG,pg,,,,True,0.0,0.0
+TPC-DS,IX,96,False,0,4,default,default → S²,simpli2,0.1437,0.1446,0.1446,False,0.0,-0.0009
+TPC-DS,IX,97,True,,,R1,CTE/unparseable → PG,pg,0.5748,0.575,0.5748,False,0.0002,0.0
+TPC-DS,IX,98,False,0,3,default,default → S²,simpli2,,,,True,0.0,0.0
+TPC-DS,IX,99,False,0,5,R3,n_fkfk=0 + n_tables≥5 → PG,pg,0.2292,0.2295,0.2292,False,0.0003,0.0

@@ -1,0 +1,31 @@
+C3-v2 HELD-OUT EVALUATION (5-fold CV on JOB-NI queries)
+======================================================================
+
+Methodology: 5-fold CV over the 113 JOB-NI queries. For each fold:
+  - Derive R4 thresholds (A, B) on training 80%
+  - Evaluate the chosen R4 on held-out 20%
+  - Report total time on (held-out JOB-NI + all other 3 scenarios)
+
+  Fold 1: train-best (A=2, B=8)  held-out baseline=13628.53s  with-R4=13608.79s  gain=+19.74s
+  Fold 2: train-best (A=2, B=8)  held-out baseline=13719.59s  with-R4=13583.83s  gain=+135.75s
+  Fold 3: train-best (A=2, B=8)  held-out baseline=13713.63s  with-R4=13601.07s  gain=+112.55s
+  Fold 4: train-best (A=2, B=8)  held-out baseline=13611.34s  with-R4=13591.34s  gain=+20.00s
+  Fold 5: train-best (A=2, B=8)  held-out baseline=13706.73s  with-R4=13600.90s  gain=+105.83s
+
+  5-fold CV mean held-out gain: +78.78s ± 49.11s
+
+──────────────────────────────────────────────────────────────────────
+STATISTICAL TEST
+──────────────────────────────────────────────────────────────────────
+
+  One-sample t-test on the K=5 held-out fold gains:
+    H0: mean gain = 0 (R4 does not help)
+    H1: mean gain > 0 (R4 helps)
+    mean = 78.78s, SE = 21.96s, t(4) = 3.59
+    p-value: < 0.05
+    → Significant: R4 generalises across queries.
+
+Comparison to in-sample (overfit) gain:
+    in-sample (data-tuned R4): A=2, B=8, gain=+393.88s
+    held-out CV mean: +78.78s ± 49.11s
+    overfitting gap: +315.11s (80% of in-sample)
