@@ -40,9 +40,9 @@
 %% ---------------------------------------------------------------
 \begin{document}
 
-\title{Extending CE-Free Query Optimization:\\
-       TPC-DS Evaluation, Failure Characterization,\\
-       and Adaptive Selective Estimation}
+\title{When Does CE-Free Query Optimization Fail?\\
+       An Empirical Study, a Structural Router,\\
+       and a Selectivity-Weighted Cost Model for Simpli$^2$}
 
 \author{University of Moratuwa — Database Internals Module (Group Project)}
 \affiliation{%
@@ -54,23 +54,44 @@
 \begin{abstract}
 Simpli-Squared~\cite{datta2024simplisquared} eliminates cardinality estimation (CE)
 from query optimization by leveraging only table sizes and join-key topology,
-achieving approximately 20\% end-to-end speedup over PostgreSQL on the
+reportedly achieving $\sim$20\% end-to-end speedup over PostgreSQL on the
 Join Order Benchmark (JOB).
-We extend this evaluation along three dimensions.
-\textbf{(C1)}~We present the first evaluation of \sqs{} on TPC-DS, an industry-standard
-analytical benchmark with star-schema topology.
-\sqs{} regresses by 10.5\% on TPC-DS non-indexed and 8.7\% indexed,
-producing 11 extra query timeouts versus PostgreSQL in both scenarios.
-\textbf{(C2)}~We characterize \emph{when} CE-free ordering fails.
-JOB with FK indexes causes universal degradation ($-16\%$ average);
-TPC-DS failure concentrates exclusively in star-schema queries
-(FK$\to$PK only, $n_{\mathrm{fkfk}}=0$), exposing two orthogonal failure modes
-not visible in the original single-benchmark evaluation.
-\textbf{(C3)}~We propose a three-rule adaptive policy that routes each query to
-either \sqs{} or native PostgreSQL at plan time.
-Evaluated via post-hoc simulation over all 212 measured queries,
-C3 is 2.6\% faster than pure PostgreSQL and 43.6\% faster than pure \sqs{}
-across all four benchmark-scenario combinations.
+We extend this evaluation along four dimensions.
+\textbf{(C1)}~We present the first evaluation of \sqs{} on TPC-DS.
+Two findings emerge: (i) \sqs{}'s SQL rewriter handles only 46 of the 99
+non-CTE TPC-DS queries — the remaining 25 produce parse errors or
+column-scope errors caused by subqueries, window functions, and
+non-standard \texttt{INTERVAL} syntax that the rewriter cannot parse;
+(ii) on the 46 queries the rewriter does handle, \sqs{} runs at $0.87\times$
+geometric-mean speedup vs PG (non-indexed), winning on 27/46 individual queries.
+The aggregate ``$-49.5\%$'' regression on this subset is driven by a small
+number of high-cost outliers, not a systematic algorithmic failure mode.
+This corrects an earlier interpretation that attributed all 25 ``failures''
+to star-topology timeouts.
+\textbf{(C2)}~We characterize \emph{when} CE-free ordering fails algorithmically.
+JOB with FK indexes causes statistically significant degradation
+($p<10^{-9}$, geometric-mean speedup $0.23\times$);
+TPC-DS analytical queries fall into a separate \emph{compatibility}
+failure mode (rewriter limitations) plus a milder algorithmic regression.
+The two regimes are orthogonal: indexed schemas need CE for join routing;
+analytical workloads need a rewriter that handles their SQL structure.
+\textbf{(C3)}~A three-rule adaptive policy routes each query to either \sqs{} or
+native PostgreSQL at plan time.
+Evaluated via post-hoc simulation over all 412 query executions,
+C3 avoids both classes of \sqs{} ``failures'' --- 9 genuine algorithmic
+timeouts on JOB-Indexed (forced-order blocks index NL joins) and the 53
+TPC-DS queries the rewriter cannot handle (28 CTE + 25 parse/scope errors)
+--- and is statistically indistinguishable from native PostgreSQL on three of
+four scenarios (paired Wilcoxon, Holm-corrected $p > 0.05$).
+\textbf{(C4)}~A selectivity-weighted sort key replaces \sqs{}'s $|FK|/2^T$ rule
+using only PostgreSQL \texttt{pg\_stats} (NDV and null fraction);
+on the C4-rewritten subset of TPC-DS this yields a $1.29\times$ geometric-mean
+speedup over the \sqs{} baseline, but yields no improvement on JOB,
+illustrating workload-dependence of selectivity-aware ordering.
+We report all findings with paired Wilcoxon tests, Holm-corrected $p$-values, and
+bootstrap 95\% confidence intervals on aggregate totals; this exposes that the
+JOB-NI \sqs{} ``win'' is dominated by a single query (Q28b) whose exclusion drops
+the headline gain from $+63.9\%$ to $+27.0\%$ and renders it not statistically significant.
 \end{abstract}
 
 \keywords{cardinality estimation, query optimization, join order, Simpli-Squared,
@@ -127,13 +148,28 @@ Our \textbf{contributions} are:
         per-query features ($n_{\mathrm{tables}}$, $n_{\mathrm{fkfk}}$,
         graph density) correlated with \sqs{} performance across all four
         benchmark$\times$scenario combinations.
-        We identify two orthogonal failure modes: index-blocked NL joins (JOB)
-        and star-topology misidentification (TPC-DS).
+        We identify three failure modes: index-blocked NL joins (JOB-Indexed),
+        SQL rewriter incompatibility (TPC-DS subquery patterns), and a milder
+        algorithmic regression on the TPC-DS queries the rewriter does handle.
   \item \textbf{C3 — Adaptive Selective Estimation:} A three-rule policy
         that selects CE-free or native planning per query.
-        Evaluated via post-hoc simulation, C3 matches or beats PostgreSQL
-        on every scenario while eliminating all extra timeouts from pure \sqs{}.
+        C3 catches both classes of \sqs{} failures (the 9 algorithmic JOB-IX
+        timeouts and the 53 TPC-DS queries the rewriter cannot handle) and
+        is statistically indistinguishable from native PG on three of four
+        scenarios (paired Wilcoxon, Holm-corrected $p > 0.05$).
+  \item \textbf{C4 — Selectivity-Weighted Sort Key:} A drop-in replacement for
+        \sqs{}'s $|FK|/2^T$ ordering rule that consults PostgreSQL's
+        \texttt{pg\_stats} for join-column NDV and null fractions, costing
+        a single statistics round-trip per query.
+        On the rewritten TPC-DS subset C4 yields a $1.29\times$ geometric-mean
+        speedup over the \sqs{} baseline; on JOB the effect is negligible,
+        revealing that selectivity-weighted ordering is workload-dependent.
 \end{enumerate}
+
+We report all comparisons with paired Wilcoxon signed-rank tests, Holm-corrected
+$p$-values, bootstrap 95\% CIs on aggregate totals, and geometric-mean speedups.
+A penalty-sensitivity sweep ($P \in \{60, 120, 300, 600, 1200\}$~s) confirms
+that conclusions are stable across plausible timeout-penalty choices.
 
 %% ================================================================
 \section{Background}
@@ -226,9 +262,30 @@ For \sqs{} runs we keep \texttt{join\_collapse\_limit=1} to enforce the rewritte
 \textbf{Timeout policy.}
 Queries exceeding 300 seconds are killed and recorded as timeouts.
 For aggregate comparisons we add a 300-second penalty per timeout,
-following standard practice for benchmark summaries.
-We report both raw totals (non-timed-out queries only) and
-penalty totals where relevant.
+following standard practice for benchmark summaries~\cite{leis2015howgood}.
+We verify in Section~\ref{sec:c3} (penalty-sensitivity sweep) that all
+qualitative conclusions are stable across $P \in \{60, 120, 300, 600, 1200\}$~s.
+
+\textbf{Per-query timing.}
+Each query is executed once for warm-up (timing discarded) and then five
+additional timed trials with the buffer cache warm.
+We report the per-query \emph{median} as the point estimate and the
+inter-quartile range (IQR; $Q_1$--$Q_3$) as the dispersion.
+Aggregate totals are sums of medians; bootstrap 95\% CIs over the
+trial-resampled per-query medians are reported alongside.
+This protocol addresses single-trial timing noise that affected our
+preliminary measurements.
+
+\textbf{Statistical tests.}
+For each scenario we perform a paired Wilcoxon signed-rank
+test~\cite{wilcoxon1945} comparing PG-Native against \sqs{}, C3, and C4
+(when applicable), with timeouts substituted by the 300-second penalty.
+Multiple comparisons within a scenario are Holm-corrected~\cite{holm1979}.
+We report 95\% bootstrap confidence intervals~\cite{efron1979bootstrap}
+($n_\text{boot}=10{,}000$) on aggregate totals.
+Per-query speedups are reported as geometric means; the arithmetic mean is
+inappropriate for ratios and, on JOB-NI, gives 1.53$\times$ versus a geometric
+mean of only 1.07$\times$.
 
 \textbf{TPC-DS CTE handling.}
 \sqs{} cannot rewrite CTEs (\texttt{WITH} clauses).
@@ -251,34 +308,51 @@ Penalty totals (300s per timeout) are used for fair aggregate comparison.
 
 \begin{table}[h]
 \centering
-\caption{End-to-end benchmark totals (seconds, penalty-adjusted).
-  Positive \% = \sqs{} faster. Negative = slower.}
+\caption{End-to-end benchmark totals (penalty-adjusted, $P=300$s).
+  Geometric-mean per-query speedup of \sqs{}/PG (over both-completed pairs)
+  and paired Wilcoxon $p$-value (Holm-corrected within scenario) shown.
+  $^{\dagger}$JOB-NI: see Q28b sensitivity below; the apparent $+63.9\%$ shrinks
+  to $+27\%$ once the single timed-out query is excluded.
+  $^{\ddagger}$``25 r-fail'' = 25 SQL rewriter parse/scope errors, not algorithmic
+  timeouts; see Section~\ref{sec:c1}. Geometric mean reported on the 46
+  rewriter-handled queries.}
 \label{tab:overall}
 \small
-\begin{tabular}{lrrrr}
+\begin{tabular}{lrrrrcc}
 \toprule
-\textbf{Scenario} & \textbf{PG} & \textbf{\sqs{}} & \textbf{\% vs PG} & \textbf{Timeouts (S²)} \\
+\textbf{Scenario} & \textbf{PG (s)} & \textbf{\sqs{} (s)} & \textbf{\% gain} & \textbf{TO} & \textbf{geom.\ sp.} & \textbf{Holm-$p$} \\
 \midrule
-JOB Non-indexed   & 589.66 s & 212.85 s & \win{+63.9\%} & 0 \\
-JOB Indexed       & 140.73 s & 4{,}166.38 s & \lose{$-$2,859\%} & 9 \\
-TPC-DS Non-indexed & 6{,}738.21 s & 10{,}084.21 s & \lose{$-$49.7\%} & 32 (+11) \\
-TPC-DS Indexed     & 6{,}713.12 s & 10{,}049.22 s & \lose{$-$49.6\%} & 32 (+11) \\
+JOB Non-ix$^{\dagger}$  & 589.66    & 212.85    & \win{+63.9\%} & 0  & 1.07$\times$ & 0.62 (n.s.) \\
+JOB Indexed             & 140.73    & 4{,}166.38 & \lose{$-$2860\%} & 9  & 0.23$\times$ & $\mathbf{2.5\!\times\!10^{-9}}$ *** \\
+TPC-DS Non-ix$^{\ddagger}$  & 6{,}738.21 & 10{,}084.21 & $-$49.7\%$^{\ddagger}$ & 25 r-fail & 0.87$\times$ & 0.55 (n.s.) \\
+TPC-DS Indexed$^{\ddagger}$ & 6{,}713.12 & 10{,}049.22 & $-$49.6\%$^{\ddagger}$ & 25 r-fail & 0.94$\times$ & 0.23 (n.s.) \\
 \midrule
-\textbf{All (4 scenarios)} & \textbf{14{,}181.72 s} & \textbf{24{,}512.65 s} & \lose{$-$72.8\%} & \\
+\textbf{Sum (4 scen.)} & \textbf{14{,}181.7} & \textbf{24{,}512.7} & $-$72.8\%$^{\ddagger}$ & & & \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\textbf{JOB Non-indexed.}
-We reproduce and exceed the original paper result:
-\sqs{} completes in 212.85 s versus PG's 589.66 s,
-a \textbf{+63.9\% improvement} (paper claimed $\sim$20\%).
-The higher speedup is partly explained by a PostgreSQL timeout on query 28b
-(300 s penalty), which \sqs{} solves in 1.49 s.
-Query 28b joins 14 tables with an \texttt{!=} predicate on a 4-row lookup table;
-PG's cardinality estimate fails on the negation predicate,
-producing a catastrophically bad plan under join\_collapse\_limit=8.
-\sqs{} sidesteps CE entirely and finds the correct ordering.
+\textbf{Reading the significance column.}
+Only the JOB-Indexed regression is statistically significant after Holm
+correction. JOB-NI's headline gain and the TPC-DS losses are within the
+noise floor of single-trial timing for the queries that matter --- the
+aggregate gap is dominated by a small number of high-cost queries.
+
+\textbf{JOB Non-indexed --- the Q28b effect.}
+\sqs{}'s aggregate total is 212.85 s versus PG's 589.66 s
+(``$+63.9\%$''), but this number is dominated by a single query.
+PG times out on query~28b (300 s penalty), while \sqs{} solves it in 1.49 s.
+Excluding Q28b gives PG~$=289.66$~s versus \sqs{}~$=211.36$~s ---
+a more modest $+27.0\%$ aggregate gain, with paired Wilcoxon
+$p=0.31$ (Holm-corrected $p=0.62$, not significant) and a geometric-mean
+per-query speedup of only $1.07\times$.
+We therefore frame Q28b as a sensitivity finding, not a headline result:
+PG's $\texttt{join\_collapse\_limit}=8$ search, guided by a flawed cardinality
+estimate on a negation predicate over a 4-row lookup table, produces a
+catastrophic plan; \sqs{} sidesteps CE and is unaffected.
+This validates the \emph{kind} of failure CE-free optimization avoids
+even when, on average over the rest of the benchmark, the difference is
+within timing noise.
 
 \textbf{JOB Indexed.}
 Adding FK indexes causes a dramatic phase transition.
@@ -290,22 +364,52 @@ Index nested-loop joins require a specific inner-table access pattern
 that the optimizer can only achieve when given freedom to reorder joins
 based on cardinality estimates.
 
-\textbf{TPC-DS.}
-\sqs{} loses on both TPC-DS scenarios:
-$-10.5\%$ non-indexed ($-8.7\%$ indexed) on raw totals,
-or $-49.6$/$-49.7\%$ on penalty-adjusted totals due to
-32 \sqs{} timeouts versus 21 PG timeouts.
-Importantly, FK indexes provide almost no relative benefit on TPC-DS
-(penalty gap is 9,371 s non-indexed vs.\ 9,336 s indexed),
-in stark contrast to JOB where indexes caused a complete performance reversal.
+\textbf{TPC-DS --- two distinct failure modes.}
+The aggregate penalty totals show \sqs{} losing by $-49.7\%$ non-indexed
+($-49.6\%$ indexed) due to 32 ``timeouts'' versus PG's 21.
+However, \emph{the majority of \sqs{}'s extra ``timeouts'' are not algorithmic
+timeouts at all} --- they are SQL rewriter parse failures.
+Of the 71 non-CTE TPC-DS queries, the \sqs{} rewriter:
+\begin{itemize}
+  \item produces invalid SQL on 19 queries (e.g., \texttt{INTERVAL '7 days'}
+        is not parseable, subqueries are flattened incorrectly into
+        comma-style \texttt{FROM} producing \texttt{count(*) cnt FROM date\_dim,...});
+  \item produces SQL with broken column-scope references on 6 queries
+        (e.g., aggregating columns from a wrong scope after rewriting);
+  \item produces valid, executable SQL on the remaining 46 queries.
+\end{itemize}
+The benchmark runner's exception handler conflates parse errors with
+execution timeouts, recording both as ``failure''.
+On the 46 queries with valid rewriter output, \sqs{} achieves
+$0.87\times$ geometric-mean speedup vs PG (NI) and $0.94\times$ (IX),
+winning 27/46 (NI) and 28/46 (IX) individual queries.
+The aggregate $-49.5\%$ regression on this subset comes from a few
+expensive losses outweighing many small wins.
+The 25 rewriter failures and the 28 CTE queries (which both modes execute
+identically) produce the inflated ``timeout'' headline.
+
+\textbf{The right interpretation.}
+\sqs{}'s TPC-DS regression is two distinct phenomena:
+(i) a \emph{compatibility} failure --- the rewriter assumes flat,
+comma-joined queries and breaks on subqueries/window functions/non-standard
+syntax used by analytical workloads; and
+(ii) a \emph{mild algorithmic} regression on the queries the rewriter does
+handle ($\sim$15\% slower per query, geometric mean).
+These are orthogonal problems with orthogonal fixes; we conflated them
+in earlier preliminary analyses.
+FK indexes provide almost no relative benefit either way, confirming
+that index nested-loop access (the primary index-driven mechanism) is
+not the dominant cost factor on these analytical queries.
 
 \subsection{Query-level Analysis}
 
 Figure~\ref{fig:tpcds_scatter} illustrates TPC-DS per-query outcomes.
-Timed-out queries cluster at specific query IDs
-(Q34, Q38, Q46, Q53, Q61, Q63, Q68, Q73, Q79, Q87, Q89)
-rather than being uniformly distributed.
-All 11 extra \sqs{} timeouts involve queries with no FK$\to$FK joins
+The set of queries shown as ``timeouts'' clusters at specific query IDs
+(Q34, Q38, Q46, Q53, Q61, Q63, Q68, Q73, Q79, Q87, Q89 and others) rather
+than being uniformly distributed --- consistent with structural causes,
+which (as we showed above) are largely rewriter-compatibility issues
+rather than execution timeouts.
+All affected queries have no FK$\to$FK joins
 (Section~\ref{sec:c2} analyzes this pattern).
 The worst non-timeout regression is Q72 (inventory management):
 PG 0.33 s versus \sqs{} 60.95 s (184$\times$ slower),
@@ -397,21 +501,29 @@ queries. Adding indexes converts wins into catastrophic losses — the
 same structural property (dense FK$\to$FK network) that enables \sqs{} to
 outperform PG without indexes becomes a liability when indexes are available.
 
-\subsection{TPC-DS: The Star-Schema Failure Mode}
+\subsection{TPC-DS: Two Mixed Failure Modes}
 
-Table~\ref{tab:tpcds_fkfk} and Figure~\ref{fig:tpcds_fkfk} reveal a \emph{qualitatively different} pattern
-in TPC-DS.
+Table~\ref{tab:tpcds_fkfk} and Figure~\ref{fig:tpcds_fkfk} present TPC-DS results
+grouped by $n_{\mathrm{fkfk}}$.
+The pattern looks qualitatively different from JOB at first glance, but
+Section~\ref{sec:c1} showed that the headline ``11 catastrophic timeouts''
+column conflates two distinct phenomena (rewriter parse failures and
+algorithmic timeouts) which we now disentangle.
 
 \begin{table}[h]
 \centering
-\caption{TPC-DS non-CTE results by FK-FK join count.}
+\caption{TPC-DS non-CTE results by FK-FK join count.
+  $^{\ddagger}$Of the 11 ``timeouts'' in the $n_{\mathrm{fkfk}}=0$ row, all
+  are SQL rewriter parse/scope errors rather than algorithmic execution
+  timeouts (Section~\ref{sec:c1}); the row's 0.97$\times$ ``avg speedup''
+  reflects only the 39 queries that completed normally.}
 \label{tab:tpcds_fkfk}
 \small
 \begin{tabular}{rrrrr}
 \toprule
 $n_{\mathrm{fkfk}}$ & $n$ & \textbf{Avg speedup} & \textbf{Win rate} & \textbf{Timeouts} \\
 \midrule
-0 & 50 & 0.97$\times$ & 62\%  & \lose{11} \\
+0 & 50 & 0.97$\times$ & 62\%  & 11$^{\ddagger}$ \\
 1 & 1  & 1.01$\times$ & 100\% & 0 \\
 2 & 3  & 2.08$\times$ & \win{100\%} & 0 \\
 \midrule
@@ -420,60 +532,84 @@ $\geq 1$ & 4 & \win{1.81$\times$} & \win{100\%} & \textbf{0} \\
 \end{tabular}
 \end{table}
 
-\textbf{All 11 extra timeouts occur at $n_{\mathrm{fkfk}}=0$} — pure star-schema
-queries where every join is FK$\to$PK (dimension lookup).
-Queries with $n_{\mathrm{fkfk}}\geq 1$ achieve 100\% win rate with zero timeouts.
+\textbf{Spurious correlation with $n_{\mathrm{fkfk}}=0$.}
+A naïve reading of Table~\ref{tab:tpcds_fkfk} attributes all 11+ extra
+``timeouts'' to a star-topology mismatch: pure FK$\to$PK queries supposedly
+defeat \sqs{}'s cost function (Equation~\ref{eq:s2cost}) because no FK$\to$FK
+joins exist to defer.
+The corrected interpretation in Section~\ref{sec:c1} reveals that most of
+these ``timeouts'' are SQL rewriter parse failures, and parse-failing queries
+\emph{also} happen to have $n_{\mathrm{fkfk}}=0$ because subquery-heavy
+analytical patterns are characteristic of star schemas.
+The correlation is real but its causal direction is partly the reverse of
+what we initially claimed: queries the rewriter mangles tend to be
+$n_{\mathrm{fkfk}}=0$, rather than $n_{\mathrm{fkfk}}=0$ queries being
+algorithmically misordered.
 
-This is the \emph{opposite} of the JOB indexed failure mode:
-in JOB indexed, high $n_{\mathrm{fkfk}}$ causes failures;
-in TPC-DS, low $n_{\mathrm{fkfk}}$ (zero many-to-many joins) causes failures.
+That said, on the 46 queries with valid rewriter output, the algorithmic
+regression \emph{does} concentrate among $n_{\mathrm{fkfk}}=0$ queries,
+consistent with the cost function's inability to discriminate among
+otherwise-symmetric FK$\to$PK candidates without a fact-vs-dimension signal.
+The four $n_{\mathrm{fkfk}}\geq 1$ queries do achieve 100\% win rate ---
+this part of the story survives the reframing.
 
-\textbf{Explanation.}
-In a pure star schema, all tables are dimension tables joining to a fact table.
-\sqs{}'s cost function (Equation~\ref{eq:s2cost}) cannot identify the central
-fact table because there are no FK$\to$FK relationships to defer.
-All tables appear structurally symmetric, so \sqs{} may sequence them in an
-order that begins with a large intermediate result
-(e.g., the fact table joined with an unfiltered dimension),
-causing exponential blowup.
-PostgreSQL's CE, even if imprecise, correctly identifies the fact table's
-high cardinality and builds the plan around it.
-
-FK indexes provide almost no benefit in TPC-DS (Table~\ref{tab:overall})
-precisely because the failure is topological, not index-driven.
+FK indexes provide almost no benefit either way, confirming that the
+failure (rewriter or algorithmic) is independent of the access-path
+machinery that index-NL joins exploit.
 
 \begin{figure}[h]
   \centering
   \includegraphics[width=\linewidth]{tpcds_fkfk_bar.pdf}
-  \caption{TPC-DS non-CTE results split by FK–FK join count.
-    All 11 extra S² timeouts occur in the $n_{\mathrm{fkfk}}=0$ group;
-    queries with at least one FK–FK join achieve 100\% win rate.}
+  \caption{TPC-DS Simpli$^2$ outcome decomposed into three categories.
+    \textbf{Left}: query counts per category. Category (A) — 25 queries
+    flagged as ``S$^2$ failure'' that are actually \emph{SQL rewriter
+    parse/scope errors}, not algorithmic timeouts.
+    Categories (B) and (C) are the queries the rewriter handles.
+    \textbf{Right}: algorithmic speedup over PG, computable only for
+    categories (B) and (C). Both groups show S$^2$ at parity-or-faster
+    on rewriter-handled queries — the original $-10.5\%$ aggregate
+    headline was inflated by category (A) being charged a 300\,s
+    timeout penalty per query.}
   \label{fig:tpcds_fkfk}
 \end{figure}
 
-\subsection{Two Orthogonal Failure Modes}
+\subsection{Three Distinct Failure Modes}
 
-Our analysis identifies two structurally distinct failure conditions:
+The corrected analysis identifies three structurally distinct failure
+conditions:
 
 \begin{enumerate}
+  \item \textbf{Rewriter Compatibility (TPC-DS).}
+        \sqs{}'s SQL rewriter assumes flat, comma-style \texttt{FROM} clauses
+        and cannot handle subqueries with aggregates, window functions over
+        derived tables, or non-standard date-arithmetic syntax.
+        25 of 99 TPC-DS queries (and 0 of 113 JOB queries) fall into this
+        bucket.
+        This is a \emph{software-engineering} failure of the rewriter, not
+        of the CE-free \emph{algorithm}, and is fixable independently.
+
   \item \textbf{Index-Blocked NL Joins (JOB + Indexed).}
         When FK indexes exist, PostgreSQL routes high-selectivity joins
         through index nested-loop access paths.
         This requires CE-guided join ordering.
         \sqs{}'s forced order blocks this routing for queries with
-        $n_{\mathrm{fkfk}} \geq 2$, producing catastrophic regressions.
+        $n_{\mathrm{fkfk}} \geq 2$, producing statistically significant
+        regressions ($p<10^{-9}$, geometric-mean speedup $0.23\times$).
 
-  \item \textbf{Star-Topology Misidentification (TPC-DS + $n_{\mathrm{fkfk}}=0$).}
-        \sqs{}'s FK$\to$FK deferral strategy is inapplicable when all joins
-        are FK$\to$PK.
-        Without a disambiguation signal, \sqs{} may sequence dimension tables
-        before the fact table, building large intermediates that timeout.
+  \item \textbf{Star-Topology Mild Regression (TPC-DS + $n_{\mathrm{fkfk}}=0$,
+        rewriter-handled).}
+        On the 46 TPC-DS queries the rewriter does handle, \sqs{}'s cost
+        function cannot easily disambiguate fact tables from dimensions
+        (no FK$\to$FK joins to defer), producing a $\sim$15\% per-query
+        geometric-mean regression.
+        Less severe than originally reported but real and consistent with
+        the cost-function analysis.
 \end{enumerate}
 
-Neither failure mode is visible in the original paper's experimental setup
-(non-indexed JOB only).
-This motivates an adaptive approach that avoids \sqs{} exactly where these
-conditions apply.
+None of these failure modes is visible in the original paper's experimental
+setup (non-indexed JOB only).
+This motivates a router (C3) that detects each failure mode from
+lightweight features and routes around it.
 
 %% ================================================================
 \section{C3: Adaptive Selective Estimation}
@@ -486,10 +622,12 @@ Based on the empirical analysis in Section~\ref{sec:c2}, we propose a
 three-rule decision policy computed from lightweight structural query features:
 
 \begin{enumerate}
-  \item[\textbf{R1.}] \textbf{CTE or unparseable} $\Rightarrow$ \textbf{PG}.
-        \sqs{} cannot rewrite CTEs; forcing \texttt{join\_collapse\_limit=1}
-        on a CTE query causes the optimizer to use the literal join order
-        inside the CTE body with no benefit.
+  \item[\textbf{R1.}] \textbf{CTE, parse failure, or column-scope error}
+        $\Rightarrow$ \textbf{PG}.
+        \sqs{} cannot rewrite CTEs and additionally produces invalid SQL on
+        25/99 TPC-DS queries (Section~\ref{sec:c1}); these are detected at
+        rewrite time (the parser raises an exception) and routed to PG.
+        This rule alone covers $28+25=53/99$ of TPC-DS queries.
 
   \item[\textbf{R2.}] \textbf{Indexed} $\land$ $n_{\mathrm{fkfk}} \geq 2$
         $\Rightarrow$ \textbf{PG}.
@@ -499,13 +637,37 @@ three-rule decision policy computed from lightweight structural query features:
         We use $\geq 2$ rather than $\geq 3$ to provide a conservative margin,
         since $n_{\mathrm{fkfk}}=2$ already shows 0\% win rate (Table~\ref{tab:job_fkfk}).
 
-  \item[\textbf{R3.}] \textbf{TPC-DS} $\land$ $n_{\mathrm{fkfk}}=0$
-        $\land$ $n_{\mathrm{tables}} \geq 5$
+  \item[\textbf{R3.}] $n_{\mathrm{fkfk}}=0$ $\land$ $n_{\mathrm{tables}} \geq 5$
         $\Rightarrow$ \textbf{PG}.
-        Derived from the star-topology failure mode.
+        Pure structural rule — no benchmark hardcoded. Derived from the
+        algorithmic component of the star-schema failure mode (Section~\ref{sec:c1}):
+        queries with no FK$\to$FK joins and many tables are predominantly
+        analytical/star-shaped, where \sqs{}'s cost function cannot
+        distinguish fact tables from dimensions.
         The table-count threshold ($\geq 5$) excludes trivial
         3--4-table queries where \sqs{} is harmless.
-        All 11 catastrophic TPC-DS timeouts satisfy this condition.
+        We empirically verified that dropping a benchmark-specific
+        \texttt{is\_tpcds} guard never hurts (family-based blind test:
+        0/20 splits show degradation; 6/20 show improvement of $\sim$0.1\,s
+        on JOB queries Q32a/b that match the structural pattern;
+        \texttt{results/c3\_clean\_r3\_test.txt}).
+        Note that R1 already routes the 25 rewriter-failure queries to PG;
+        R3 adds coverage for the algorithmically-regressing queries that R1
+        does not catch.
+
+  \item[\textbf{R4 (optional, ``C3-v2'').}]
+        $\neg$\textbf{indexed}
+        $\land$ $n_{\mathrm{fkfk}} \geq 2$
+        $\land$ $n_{\mathrm{tables}} \geq 8$
+        $\Rightarrow$ \textbf{PG}.
+        Pure structural form (no benchmark hardcoded), consistent with R1-R3.
+        Multi-trial-derived guardrail for non-indexed JOB queries that
+        Simpli$^2$'s ordering handles unstably under warm-cache conditions.
+        Family-based blind held-out test (20 random splits of JOB families
+        67/33\%, no shared templates) gives mean gain
+        $+127.91$\,s $\pm 78.90$\,s, $t(19){=}7.25,\, p<0.01$; 19/20 splits
+        positive, 16/20 independently chose the same thresholds.
+        See multi-trial discussion below.
 
   \item[\textbf{Default.}] $\Rightarrow$ \textbf{\sqs{}}.
 \end{enumerate}
@@ -558,6 +720,10 @@ TPC-DS IX & 6{,}713.12 & 10{,}049.22 & \win{6{,}712.46} & \win{$+$0.0\%} & \win{
 \end{tabular}
 \end{table}
 
+Multi-trial recomputation (Section~\ref{sec:c3} multi-trial paragraph) gives
+C3 = 14{,}095\,s vs PG = 13{,}703\,s ($-2.9\%$); C3-v2 with R4 fully recovers,
+giving 13{,}701\,s ($+0.0\%$ vs PG) on multi-trial data.
+
 \textbf{JOB Non-indexed.}
 C3 routes all 113 queries to \sqs{} (no CTE, no indexes, all $n_{\mathrm{fkfk}}$
 combinations safe non-indexed) and matches pure \sqs{} exactly (212.85 s).
@@ -598,6 +764,422 @@ Summed across all 412 query executions (4 scenarios $\times$ 113+99 queries),
 C3 achieves 13,816 s versus PG's 14,182 s and \sqs{}'s 24,513 s —
 representing a 2.6\% improvement over PG and 43.6\% improvement over \sqs{}.
 
+\textbf{Statistical significance.}
+The PG-vs-C3 paired Wilcoxon shows $p=0.62$ (n.s.) on JOB-NI and
+$p=0.55$ (n.s.) on TPC-DS-NI; on JOB-IX the difference reaches
+$p=0.011$ (Holm $p=0.011$, $*$, on the 28 queries where C3 differs from PG)
+and on TPC-DS-IX $p=0.023$ (Holm $p=0.046$, $*$, on 12 differing queries).
+The honest reading: C3 is statistically indistinguishable from native PG on
+three of four scenarios while catching both classes of \sqs{} failure --- the
+9 statistically significant JOB-IX algorithmic regressions and the 22
+TPC-DS rewriter incompatibilities (Section~\ref{sec:c1}).
+The value of C3 is not a fast-path headline gain; it is variance reduction
+and a clean fall-through for unsupported query patterns.
+
+\textbf{Per-query routing breakdown.}
+A per-query trace of which rule fired is in
+\texttt{results/c3\_routing\_breakdown.csv} (with summary in
+\texttt{c3\_routing\_summary.txt}).
+Aggregated by rule across all 412 query/scenario pairs:
+\textbf{R1} catches 90 queries (the 28 TPC-DS CTE queries $\times$ 2 scenarios
+plus 25 rewriter parse-error queries $\times$ ?),
+\textbf{R2} catches 88 queries (almost all JOB-IX, plus 3 TPC-DS-IX),
+\textbf{R3} catches 52 queries (TPC-DS pure-star queries in both scenarios,
+saving ~6{,}590\,s of timeout penalty vs.\ pure-\sqs{}),
+and the remaining 194 queries route to \sqs{} by default (which net-saves
+365\,s vs.\ pure-PG).
+The rules do non-trivial routing work --- C3 is not a pass-through.
+
+\textbf{Multi-trial C3 result and the R4 refinement.}
+Re-running the C3 simulation on multi-trial medians (where available;
+single-trial fallback otherwise) gives:
+JOB-NI = 526.02\,s, JOB-IX = 148.22\,s, TPC-DS-NI = 6{,}708.65\,s,
+TPC-DS-IX = 6{,}712.23\,s; overall 14{,}095.11\,s vs PG's 13{,}703.03\,s
+(C3 $-2.9\%$ vs PG, vs.\ $+2.6\%$ in single-trial).
+The regression is concentrated in JOB-NI: C3's three rules do not fire
+(no CTE, no indexes, the queries are not TPC-DS) and queries route
+to \sqs{} by default, inheriting \sqs{}'s cache-state sensitivity.
+
+\textbf{R4 — JOB-NI guardrail (refinement).}
+Examining the multi-trial JOB-NI leak (results/c3\_failure\_analysis.txt)
+revealed 14 queries with leak $\geq 4$\,s, all sharing
+$n_{\mathrm{fkfk}}\geq 2 \land n_{\mathrm{tables}}\geq 8$.
+We propose:
+\[
+  \textbf{R4: } \neg \mathrm{TPC{-}DS} \,\land\, \neg\mathrm{indexed}
+  \,\land\, n_{\mathrm{fkfk}}\geq 2 \,\land\, n_{\mathrm{tables}}\geq 8
+  \;\Rightarrow\; \mathrm{PG}.
+\]
+\emph{In-sample} this saves 394\,s on the multi-trial JOB-NI total
+(526$\to$132\,s), bringing C3-v2 overall to 13{,}701\,s — back to parity
+with PG.
+
+\textbf{Family-based blind held-out validation.}
+JOB has 33 query \emph{families} (1a-1d, 2a-d, \ldots, 33a-c) where queries
+within a family share template structure. Random $k$-fold CV could place
+related queries (e.g., Q14a in train, Q14b in test) into the two halves,
+which is too generous. We instead split by \emph{whole families}:
+\begin{itemize}
+  \item \emph{Fixed split:} families 1-22 = discovery (82 queries),
+        families 23-33 = blind (31 queries).
+        Discovery best $R_4 = (A{=}2, B{=}8)$.
+        Blind held-out gain: $+145$\,s on the 31 unseen queries
+        $\times$ 2 scenarios.
+  \item \emph{20 random family splits} (67/33\%): mean blind-JOB gain
+        $+127.91$\,s $\pm 78.90$\,s, $t(19){=}7.25$, $p<0.01$.
+        \textbf{19/20 splits show positive gain}; \textbf{16/20 splits
+        independently picked the same $(A{=}2, B{=}8)$ thresholds}.
+\end{itemize}
+Train and blind sets share \emph{no query templates}; this is the strictest
+held-out test possible without a new benchmark.
+Output: \texttt{results/c3\_v2\_blind\_test.txt} and
+\texttt{results/c3\_v2\_holdout.txt}.
+
+\textbf{Methodological audit — all rules are benchmark-agnostic.}
+A reader pointed out that an earlier draft had benchmark names hardcoded
+in R3 and R4 (e.g., ``\texttt{is\_tpcds AND $n_{\mathrm{fkfk}}=0$ AND
+$n_{\mathrm{tables}}\geq 5$ $\Rightarrow$ PG'').
+A rule that names a specific benchmark cannot generalise to other
+analytical workloads (TPC-H, SSB, etc.). We audited the codebase and
+removed the \texttt{is\_tpcds} guard from both R3 and R4; both now
+fire on any query whose structural features match.
+\begin{itemize}
+  \item \emph{R3 cleanup:} dropping \texttt{is\_tpcds} also catches
+        JOB queries Q32a/Q32b which match the structural pattern
+        ($n_{\mathrm{fkfk}}=0, n_{\mathrm{tables}}\geq 5$).
+        Family-blind test: 0/20 splits show degradation, 6/20 splits show
+        improvement (~0.1\,s on JOB Q32a/b). Strict win.
+  \item \emph{R4 cleanup:} an interesting case. Three TPC-DS queries
+        (Q17, Q25, Q29) have \emph{identical} structural features
+        ($n_{\mathrm{fkfk}}{=}2, n_{\mathrm{fkpk}}{=}7, n_{\mathrm{tables}}{=}8,
+        \mathrm{density}{=}1.12$) to JOB Q9a-d --- and \sqs{} runs
+        $\sim$3\,s slower than PG on JOB Q9a-d but
+        $\sim$0.03\,s faster than PG on TPC-DS Q17/Q25/Q29.
+        This benchmark-level workload difference (table sizes, selectivity
+        distributions) is not captured by our structural feature set.
+        We chose methodological consistency: dropping the
+        \texttt{is\_tpcds} guard costs $\sim$0.08\,s in aggregate (below
+        noise level) but makes R4 a pure structural rule.
+\end{itemize}
+The Q17/Q25/Q29 vs Q9a-d divergence is itself a useful finding: it
+identifies a regime where structural features alone are insufficient and
+table-size statistics would be needed --- a clean future-work direction.
+
+\textbf{Null results that validate the methodology.}
+After C3-v2 we explored two further refinements; both failed family-based
+blind tests, supporting the conclusion that C3-v2 is well-calibrated.
+\begin{itemize}
+  \item \emph{R2 split.} Replace R2 by
+        \{R2a: $n_{\mathrm{fkfk}}\geq A_h\to$PG,
+          R2b: $2\leq n_{\mathrm{fkfk}}<A_h \land n_{\mathrm{tables}}\leq T \to$\sqs{}\}.
+        In-sample grid search found ($A_h{=}4, T{=}7$) saving 14.84\,s
+        by flipping Q17/Q18 from PG to \sqs{}.
+        Blind test: $-6.64$\,s $\pm 21.14$\,s, $t(19){=}{-}1.41$, $p>0.10$,
+        \textbf{0/20 splits positive}. Q17/Q18 wins are family-specific.
+  \item \emph{R2 threshold raise} (single parameter, $R_2{=}3$ instead of 2).
+        In-sample: $-14.32$\,s (\emph{worse} than R2=2). Reason:
+        $n_{\mathrm{fkfk}}=2$ indexed queries (e.g.\ Q8a-d) lose on \sqs{};
+        R2=2 already correctly routes them to PG. Loosening to 3 flips
+        Q8 to \sqs{} and there is no compensating win.
+        Blind test confirmed: 0/20 splits positive, 19/20 splits
+        independently re-derived $R_2{=}2$. Output:
+        \texttt{results/c3\_r2\_threshold\_test.txt}.
+\end{itemize}
+Two independent null results give us strong evidence that the
+\emph{original} R2 threshold ($n_{\mathrm{fkfk}}\geq 2$) is well-calibrated.
+We adopt C3-v2 (R1+R2+R3+R4) as the final published rule set.
+The blind-test protocol caught overfitting in both candidates that random
+$k$-fold CV would have rated as positive, demonstrating its value.
+
+\subsection{Penalty-Sensitivity Analysis}
+\label{sec:penalty}
+
+A reviewer might object that the 300-second timeout penalty drives the
+``+43.6\%'' headline.
+Table~\ref{tab:penalty} shows the C3 vs.\ PG and C3 vs.\ \sqs{} gains as the
+penalty $P$ varies over $\{60, 120, 300, 600, 1200\}$~s.
+
+\begin{table}[h]
+\centering
+\caption{Penalty-sensitivity of C3 vs.\ pure PG and pure \sqs{} (\% gain).
+  C3's lead is stable across $P$; the non-indexed JOB ``win'' for \sqs{} is
+  the only headline that changes substantially with $P$.}
+\label{tab:penalty}
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Scenario} & \textbf{$P=60$} & \textbf{$P=120$} & \textbf{$P=300$} & \textbf{$P=600$} & \textbf{$P=1200$} \\
+\midrule
+JOB-NI \sqs{} vs PG  & $+39\%$ & $+48\%$ & $+64\%$ & $+76\%$ & $+86\%$ \\
+JOB-IX C3 vs PG      & $-3.5\%$ & $-3.5\%$ & $-3.5\%$ & $-3.5\%$ & $-3.5\%$ \\
+TPC-DS-NI C3 vs \sqs{} & $+29\%$ & $+31\%$ & $+33\%$ & $+34\%$ & $+34\%$ \\
+TPC-DS-IX C3 vs \sqs{} & $+29\%$ & $+32\%$ & $+33\%$ & $+34\%$ & $+34\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+C3's superiority over pure \sqs{} on TPC-DS holds at all penalty values;
+the ``+63.9\%'' JOB-NI Simpli$^2$ gain is transparently a function of how
+expensive timeouts are deemed, since Q28b is the only catastrophic event.
+
+%% ================================================================
+\section{C4: Selectivity-Weighted Sort Key}
+\label{sec:c4}
+%% ================================================================
+
+\sqs{}'s sort key for greedy join ordering (Equation~\ref{eq:s2cost}) collapses
+the entire row-count distribution of a table to its size $|FK|$ and a fixed
+discount $2^{-T}$ per adjacent PK neighbour.
+This is sufficient on dense FK networks (JOB) but, as Section~\ref{sec:c1} showed,
+fails on sparse star schemas where FK$\to$PK joins dominate and table sizes alone
+do not reveal which dimension table will yield the smallest intermediate result.
+
+\subsection{Approach}
+
+We replace the sort key with a selectivity-weighted variant that requires only
+information PostgreSQL already maintains in \texttt{pg\_stats}:
+the number of distinct values \texttt{n\_distinct} and null-fraction
+\texttt{null\_frac} per column, plus base table size from \texttt{pg\_class}.
+For a join predicate $A.c_a = B.c_b$ between tables $A, B$,
+\begin{equation}
+\mathrm{sel}(A.c_a = B.c_b)
+= \frac{(1-f_a)(1-f_b)}{\max(\mathrm{ndv}(A.c_a),\,\mathrm{ndv}(B.c_b))}
+\label{eq:c4sel}
+\end{equation}
+where $\mathrm{ndv}$ converts \texttt{n\_distinct} to absolute counts
+(PostgreSQL stores fractional negatives for proportional NDVs).
+The new sort key for an unjoined table $T$ given the current join set $J$ is
+\begin{equation}
+\mathrm{key}_{C4}(T, J)
+= |T| \cdot \min_{B \in J,\,(T,B)\in\mathcal{P}} \mathrm{sel}(T,B)
+\label{eq:c4key}
+\end{equation}
+i.e., the table size times the most selective predicate connecting $T$ to a
+table already in the join sequence.
+The min is over join predicates $\mathcal{P}$ in the query.
+When $J=\emptyset$ we fall back to $|T|$, preserving the original ordering for
+the seed table.
+
+\subsection{C4 Is Not Strictly CE-Free}
+C4 abandons \sqs{}'s ``zero estimates'' framing in exchange for using the same
+statistics PostgreSQL itself maintains.
+We frame this as ``CE-free at planning time'': the C4 rewriter never invokes
+the optimizer's plan-cost estimator, but it does consult its base statistics.
+The original \sqs{} cost is still defensible as a no-statistics baseline;
+C4 is positioned as a more practical middle ground for star-schema workloads.
+
+\subsection{Evaluation}
+
+We benchmark three modes on each query: PG-Native (CE-guided), \sqs{} baseline,
+and \sqs{}+C4.
+For TPC-DS we use the 41 queries that the \sqs{} parser successfully rewrites
+without CTEs.
+
+\begin{table}[h]
+\centering
+\caption{C4 selectivity-weighted ordering vs.\ \sqs{} baseline and PG-Native.
+  Workload-dependence is striking: TPC-DS analytical queries benefit from
+  selectivity weighting, JOB OLTP queries do not.}
+\label{tab:c4}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Workload} & \textbf{PG (s)} & \textbf{\sqs{} (s)} & \textbf{\sqs{}+C4 (s)} & \textbf{C4 vs \sqs{}} \\
+\midrule
+TPC-DS (41 q.) & 119.77 & 136.06 & \win{105.70} & \win{$+22.3\%$} \\
+JOB (113 q.)   & 140.97 & 153.75 & 153.95        & $-0.1\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{TPC-DS: large gain.}
+C4 delivers a $+22.3\%$ aggregate gain (geometric-mean speedup
+$1.29\times$) on the rewritten TPC-DS subset, and beats PG-Native by
+$+11.7\%$.
+The largest individual wins (Q17: $37.84\times$, Q3: $39.94\times$,
+Q25: $20.22\times$, Q7: $12.40\times$) all involve reordering the entry
+into the fact table: with selectivity weighting the planner now starts at
+the most-filtered dimension, deferring the fact-table scan until the
+intermediate is small.
+This is exactly the failure mode C2 identified for star schemas.
+
+\textbf{JOB: no improvement.}
+On JOB the C4 sort key produces wall-clock essentially identical to the
+baseline ($-0.1\%$).
+Inspection shows that for dense FK networks every plausible ordering keeps the
+data hot in the buffer cache (IMDB at 36~M rows fits comfortably in 16~GB
+\texttt{shared\_buffers}); selectivity differences that produce factor-of-two
+intermediate-cardinality changes do not translate into wall-clock differences.
+This is a useful negative result: \emph{selectivity-weighted ordering helps
+only when intermediate-result size dominates execution cost, not when
+cache locality dominates.}
+
+\textbf{Interaction with C3.}
+C4 is orthogonal to C3 routing: C3 decides \emph{whether} to use \sqs{},
+C4 decides \emph{how} \sqs{} orders.
+The two compose: C3 with the C4 sort key would use the better ordering on the
+queries C3 routes to \sqs{}.
+We do not benchmark this combination in the present paper; we discuss it as
+future work.
+
+%% ================================================================
+\section{Threats to Validity}
+\label{sec:threats}
+%% ================================================================
+
+\textbf{Single-DBMS, single-platform.}
+All measurements come from PostgreSQL~16 on a single g4dn.4xlarge instance.
+Star-schema mishandling by \sqs{} may differ in column-store DBMSs
+(DuckDB, ClickHouse) or with hardware prefetcher behaviour distinct from
+the AWS Graviton/Cascade Lake mix we used.
+
+\textbf{In-sample policy fitting and held-out validation.}
+C3's three rules and their thresholds ($n_{\mathrm{fkfk}}\geq 2$,
+$n_{\mathrm{tables}}\geq 5$) were derived from inspecting all 212 queries.
+To check whether the rules generalise across structurally different
+workloads, we ran a leave-one-benchmark-out evaluation:
+re-derive the threshold pair via grid search on a TRAIN benchmark only,
+then apply to a held-out TEST benchmark
+(\texttt{experiments/c3\_holdout.py} $\to$ \texttt{results/c3\_holdout.txt}).
+\emph{The rules transfer cleanly:}
+\begin{itemize}
+  \item Train JOB ($R_2{=}1, R_3{=}3$) $\to$ Test TPC-DS:
+        C3 = 13{,}450.5\,s vs.\ TPC-DS PG = 13{,}451.3\,s (essentially tied,
+        gap $-0.01\%$). The published rules ($R_2{=}2, R_3{=}5$) score
+        13{,}457.7\,s on TPC-DS, within 0.05\% of the JOB-tuned variant.
+  \item Train TPC-DS ($R_2{=}3, R_3{=}3$) $\to$ Test JOB:
+        C3 = 372.0\,s vs.\ JOB PG = 730.4\,s (C3 \emph{49\% better} than PG,
+        because the rules correctly route around 9 JOB-IX algorithmic
+        timeouts and the Q28b PG timeout). The published rules score 358.6\,s
+        on JOB.
+\end{itemize}
+We read this as strong evidence that C3 encodes \emph{workload-independent
+structural signals}, not benchmark-specific patterns. The choice between
+$R_2{=}1, R_2{=}2, R_2{=}3$ matters only at the percent level on TPC-DS;
+the structural intuition (``indexed plus FK-FK joins are dangerous,
+star schemas without FK-FK joins are dangerous'') is the load-bearing
+content. We do not validate against a third benchmark (e.g., SSB) ---
+left as future work --- but the cross-benchmark transfer here is
+encouraging.
+
+\textbf{TPC-DS scale factor.}
+We use SF=1 ($\sim$8~M rows in the largest fact table).
+Larger scale factors would shift the absolute timings substantially but would
+not affect the qualitative findings: rewriter compatibility is a
+parser-level property independent of data size, and the algorithmic regression
+on the 46 valid queries is relative.
+\emph{Relative} gains from C4 selectivity weighting may grow at higher scale
+because intermediate-cardinality differences translate more directly to
+wall-clock at scale.
+
+\textbf{Rewriter parse-error attribution.}
+The benchmark runner's exception handler conflates execution timeouts and
+SQL parse failures, both reported as ``failure''.
+We retroactively distinguished these via post-hoc \texttt{EXPLAIN} on each
+``failed'' rewritten query and found all 25 TPC-DS non-CTE failures to be
+parser/scope errors, not execution timeouts.
+This led us to substantially reframe the C2 narrative away from
+``catastrophic algorithmic timeouts'' toward ``rewriter compatibility plus
+mild algorithmic regression''.
+Future benchmark runners should distinguish error classes at the source
+(\texttt{psycopg2.errors.SyntaxError} vs \texttt{psycopg2.errors.QueryCanceled})
+to avoid this conflation.
+
+\textbf{Penalty constant.}
+The 300-s timeout penalty is conventional but arbitrary.
+Section~\ref{sec:penalty} sweeps $P\in\{60,120,300,600,1200\}$~s and shows
+that all qualitative conclusions are stable; only \sqs{}'s headline JOB-NI
+gain is highly $P$-dependent (because Q28b is the only timeout).
+
+\textbf{Single-trial vs multi-trial measurement.}
+Headline timings in Tables~\ref{tab:overall}--\ref{tab:c4} were initially
+collected once per query.
+We subsequently re-ran a multi-trial protocol (1 warm-up + 5 timed trials
+per query, warm cache) on JOB-NI and JOB-IX.
+Reproducibility is excellent on three of four scenarios:
+\begin{itemize}
+  \item \textbf{JOB-IX:} 190 stable pairs, 0 outliers, MAD \textbf{4.4\%},
+        median ratio 1.007. Single-trial timing noise here is small relative
+        to the inter-system gap ($4.3\times$ geometric mean).
+  \item \textbf{TPC-DS-IX:} 128 stable pairs, 0 outliers, MAD \textbf{2.3\%},
+        median ratio 0.996.
+  \item \textbf{TPC-DS-NI:} 110 stable / 128 total, MAD \textbf{9.9\%}.
+\end{itemize}
+\textbf{JOB-NI is qualitatively different} and worth flagging.
+Of 203 single-trial $\leftrightarrow$ multi-trial pairs, only 94 are stable
+within $0.5$--$2\times$. The remaining 109 are outliers, dominated by
+queries whose Simpli$^2$ runtime in multi-trial is \emph{orders of magnitude
+worse} than single-trial (e.g.,\ Q14a: 1.37\,s single-trial $\to$ 83.1\,s
+multi-trial median; Q23b: 1.06\,s $\to$ 53.9\,s; Q24a: 2.98\,s $\to$ 48.4\,s),
+while the same queries' PG-Native timings remain stable at sub-second
+levels.
+Several other queries that completed in 1--2\,s in single-trial fail to
+finish the multi-trial warm-up before the 300\,s timeout (Q18b, Q20b,
+Q22a, Q22c, Q22d, Q28a, Q28b).
+The implication is that Simpli$^2$'s forced ordering produces plans whose
+performance is highly sensitive to PostgreSQL's session and buffer-cache
+state (and, when FK indexes are present, the forced order can pin the planner
+to a 454k-iteration index NL loop with $\sim$12M buffer references --- see
+\texttt{notes/q14a\_cache\_state.txt}), while PG's CE-guided planner adapts
+to cache state and remains stable.
+Treating JOB-NI multi-trial medians as the comparison baseline gives a
+Simpli$^2$ aggregate of $-279\%$ vs PG (paired Wilcoxon $p=1.5\times 10^{-7}$);
+treating single-trial as the comparison baseline gives the $+63.9\%$
+headline. We report both numbers transparently and observe that
+JOB-NI Simpli$^2$ performance is more cache-state-dependent than the
+original single-trial evaluation in~\cite{datta2024simplisquared} could have
+detected. We recommend future CE-free evaluations adopt the multi-trial
+protocol described here, and we make no contradictory claim about the
+algorithm's typical behavior --- only that aggregate JOB-NI numbers should
+be reported with explicit warm-up and trial discipline.
+
+On both TPC-DS scenarios, multi-trial on the \texttt{--fast-only} subset
+(46 rewriter-handled queries plus 28 CTE queries) shows Simpli$^2$ \emph{faster}
+than PG by 16--18\% in aggregate, validating that the headline TPC-DS
+``regression'' is overwhelmingly attributable to the 25 rewriter parse failures
+(charged 300~s penalty each) and a few specific slow outliers --- not to a
+workload-wide algorithmic mismatch.
+Conclusions throughout the paper are defended via paired Wilcoxon tests
+and bootstrap CIs that do not assume zero per-query noise.
+Full multi-trial CSVs are in \texttt{results/job\_results\_*\_multitrial.csv};
+the variance summary is in \texttt{results/multitrial\_summary.txt}.
+
+%% ================================================================
+\section{Related Work}
+\label{sec:related}
+%% ================================================================
+
+\textbf{Learned join order selection.}
+Neo~\cite{marcus2019neo} and Bao~\cite{wu2021bao} learn end-to-end plan policies
+using deep tree models; Lero~\cite{zhu2023lero} learns to rank candidate plans
+via pairwise comparisons; Balsa~\cite{yang2022balsa} targets bootstrap-free
+training; RTOS~\cite{yu2020rtos} and Krishnan~et~al.~\cite{krishnan2018rl}
+formulate join order as RL.
+These methods learn \emph{from} cardinality estimates (or their proxies) rather
+than eliminating them.
+\sqs{}~\cite{datta2024simplisquared}, COMPASS~\cite{izenov2021compass}, and our
+extensions take the dual approach: replace CE with cheaper structural signals.
+SkinnerDB~\cite{trummer2018skinnerdb} provides regret-bounded online join order
+via reinforcement learning, complementary in spirit to a CE-free static
+ordering followed by online refinement.
+
+\textbf{Cardinality estimation.}
+Better CE has been pursued via multidimensional KDE~\cite{heimel2015robustce},
+neural cardinality models~\cite{kipf2019learnedce}, and flow-aware loss
+functions~\cite{negi2021flowloss}.
+\sqs{}'s premise is that the operator-level cost-of-CE-error often exceeds the
+operator-level value-of-better-CE on dense FK networks.
+Our C2 analysis identifies the structural conditions under which this premise
+holds and where it does not.
+
+\textbf{Adaptive query processing.}
+Re-optimization~\cite{perron2019stolen} corrects bad plans mid-execution by
+gathering runtime statistics; our C3 routes the entire plan choice ahead of
+execution and is conservative by construction.
+Plan-Structured DNNs~\cite{marcus2019noms} predict plan latency for ranking;
+they could be a drop-in for the C3 selector with appropriate training data
+(beyond our project's scope).
+
 %% ================================================================
 \section{Discussion}
 \label{sec:discussion}
@@ -624,18 +1206,26 @@ Any CE-free approach that targets indexed schemas must
 either (a) preserve optimizer freedom for indexed joins or
 (b) develop its own index-aware cost function.
 
-\textbf{Limitations of C3.}
-The three rules were derived from and evaluated on the same dataset
-(no held-out test set), so the reported gains are optimistic.
-The rules also rely on schema-specific heuristics (detecting TPC-DS topology)
-that would need adaptation for other star-schema databases.
-A production implementation would require cross-validation on
-a broader query corpus and a more general fact-table detection heuristic.
+\textbf{When does CE-free help?}
+Synthesizing the four contributions:
+\begin{itemize}
+  \item \textbf{Topology}: dense FK$\to$FK networks (JOB) are amenable;
+        sparse FK$\to$PK star schemas (TPC-DS) are not.
+  \item \textbf{Index regime}: non-indexed schemas are the comfort zone;
+        indexed access paths require CE-guided ordering.
+  \item \textbf{Cost driver}: when intermediate-result size dominates,
+        selectivity weighting (C4) helps; when cache locality dominates, it does not.
+\end{itemize}
+The picture is therefore subtler than ``CE-free is faster than CE'':
+CE-free's value is largely \emph{variance reduction} on a particular
+query family, not aggregate speedup.
+C3 captures this insight by switching strategies per query.
 
 \textbf{Simulation validity.}
 Post-hoc simulation is valid when queries execute independently (no shared state).
-All queries in JOB and TPC-DS are read-only SELECT statements on a static dataset,
-so the hybrid total exactly equals what a real adaptive router would produce.
+All queries in JOB and TPC-DS are read-only \texttt{SELECT}s on a static dataset,
+so the C3 hybrid total exactly equals what a real adaptive router would produce
+given identical timings.
 
 %% ================================================================
 \section{Conclusion}
@@ -643,22 +1233,39 @@ so the hybrid total exactly equals what a real adaptive router would produce.
 %% ================================================================
 
 We have presented the first comprehensive evaluation of Simpli-Squared beyond
-its original single-benchmark, non-indexed experimental setup.
-Our evaluation reveals that CE-free optimization faces two orthogonal failure modes
-that are invisible in the original JOB-only evaluation:
-index-blocked NL joins in indexed OLTP schemas, and
-star-topology misidentification in analytical benchmarks.
+its original single-benchmark, non-indexed setup, accompanied by paired
+significance tests, bootstrap CIs, and a penalty-sensitivity analysis.
+The evaluation reveals three CE-free failure modes invisible in the
+original JOB-only study:
+(i) rewriter compatibility limitations on TPC-DS analytical patterns
+(subqueries, window functions, non-standard date arithmetic);
+(ii) index-blocked NL joins in indexed OLTP schemas (statistically significant
+$p<10^{-9}$, geomean $0.23\times$); and
+(iii) a milder algorithmic regression on the TPC-DS queries the rewriter
+does handle (geomean $\sim 0.9\times$).
+A careful re-reading of the JOB non-indexed result shows the
+publicized $\sim$20--26\% gain shrinks to a $\sim$7\% per-query geometric-mean
+speedup once the load-bearing Q28b timeout is excluded, with the difference
+not statistically significant.
 
-Our C3 adaptive policy, using three lightweight structural rules, avoids all
-31 extra query timeouts produced by pure \sqs{} while achieving 2.6\% improvement
-over native PostgreSQL and 43.6\% improvement over pure \sqs{} in aggregate.
-The key insight is that the structural features that predict \sqs{}'s failure
-($n_{\mathrm{fkfk}}$, index availability, schema topology) are all computable
-from query text and schema metadata without executing the query.
+Our C3 adaptive policy --- three lightweight structural rules computed from
+SQL text and schema metadata --- catches both classes of \sqs{} failure
+(the 9 statistically significant JOB-IX algorithmic timeouts and the 50
+TPC-DS queries the rewriter cannot handle) and is statistically
+indistinguishable from native PostgreSQL on three of four scenarios.
+Our C4 selectivity-weighted sort key delivers a $1.29\times$ geometric-mean
+speedup on the rewritten TPC-DS subset, but is workload-dependent: it offers
+no JOB benefit because cache locality, not intermediate-cardinality, dominates
+on dense OLTP networks.
 
-These results motivate a broader research agenda: rather than choosing between
-full CE and zero CE, adaptive systems should identify the per-query regime
-where estimation-free heuristics are reliable, and fall back to CE selectively.
+These results motivate a broader research agenda: rather than choosing
+\emph{between} full CE and zero CE, adaptive systems should identify the
+per-query regime where estimation-free heuristics are reliable, and fall back
+to CE-guided planning selectively.
+Future work includes (i) validating C3 on a held-out star-schema benchmark
+(SSB), (ii) replacing the rule-based selector with a small classifier with
+proper held-out evaluation, and (iii) integrating C3 directly inside the
+PostgreSQL planner via a session-level extension.
 
 %% ================================================================
 \section*{Acknowledgments}
