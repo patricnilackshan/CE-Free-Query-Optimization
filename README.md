@@ -1,462 +1,489 @@
-# Extending CE-Free Query Optimization: TPC-DS, Failure Analysis, and Adaptive Switching
+# Extending CE-Free Query Optimization: Statistical, ML, and Adaptive Approaches
 
-**University of Moratuwa — Database Internals Module (Group Project, 2026)**
+**University of Moratuwa — Database Internals Module — Group Project 2026**
 
-This repository extends [Simpli-Squared](https://github.com/Asoke26/Simpli-Squared)
-(Datta et al., SiMoD @ SIGMOD 2024), a cardinality-estimation-free query optimizer,
-along three dimensions:
+We extend [Simpli-Squared](https://github.com/Asoke26/Simpli-Squared) (Datta et al., SiMoD @ SIGMOD 2024),
+a cardinality-estimation-free query optimizer.
 
-| Contribution | Summary | Result |
-|---|---|---|
-| **C1 — TPC-DS Evaluation** | First evaluation of Simpli² on TPC-DS (99 queries, star schema, non-indexed and indexed) | Simpli² regresses −10.5% / −8.7%; 11 extra timeouts |
-| **C2 — Failure Characterization** | Per-query structural analysis identifies two orthogonal failure modes | Index-blocked NL joins (JOB) vs star-topology mismatch (TPC-DS) |
-| **C3 — Adaptive Policy** | 3-rule switching policy selects PG or Simpli² per query | +2.6% vs pure PG, +43.6% vs pure Simpli² across all 4 scenarios |
+> **Paper scope vs. repository scope.** The submitted workshop paper
+> (`paper/main.tex`) covers **C1+C2+C3+C4** — the four contributions where
+> methodology is statistically defensible (paired Wilcoxon, Holm-corrected,
+> bootstrap CIs, penalty sensitivity, multi-trial timing). **C5/C6/C7/HALO**
+> remain in this repo as an *extended technical report* with banners on each
+> tab marking known methodology caveats.
+
+> **TPC-DS narrative correction.** Post-hoc analysis (`results/tpcds_corrected.txt`)
+> showed that all 25 non-CTE TPC-DS "Simpli² failures" are SQL rewriter
+> bugs — 19 parse errors, 6 column-scope errors — not execution timeouts.
+> The benchmark's exception handler conflates the two. Honest claim:
+> Simpli²'s rewriter handles 46/99 TPC-DS queries; on those, S² runs at
+> 0.87–0.94× geometric-mean speedup vs PG. The headline "10.5% TPC-DS
+> regression" is half SQL-incompatibility and half mild algorithmic
+> regression.
+
+> **C3 generalises across benchmarks (held-out test).**
+> Leave-one-benchmark-out evaluation (`results/c3_holdout.txt`):
+> derive C3 rules from JOB only, apply to TPC-DS — gap to PG is essentially
+> zero (−0.01%). Reverse direction: derive from TPC-DS, apply to JOB —
+> C3 is 49% better than PG on held-out JOB. The rules encode
+> workload-independent structural signals, not data-fit patterns.
+
+> **R4 — multi-trial-derived guardrail (validated by family-based blind test).**
+> Failure analysis surfaced 14 multi-trial JOB-NI queries leaking 4–83 s
+> under default C3, all sharing `n_fkfk ≥ 2 ∧ n_tables ≥ 8`. Adding R4
+> brings multi-trial overall from 14,095s back to **13,701s (parity with PG)**.
+>
+> Validation: split JOB queries by whole families (1a-1d, 2a-d, …, 33a-c)
+> so train and test share NO query templates — the strictest possible
+> test without a new benchmark. Result: **mean blind gain +128s ± 79s,
+> t(19)=7.25, p<0.01**, 19/20 random splits positive, 16/20 picked the
+> same thresholds independently. See `results/c3_v2_blind_test.txt`.
 
 ---
 
-## Table of Contents
+## Just Want to See the Results? (No Setup Needed)
 
-1. [Repository Structure](#repository-structure)
-2. [Requirements](#requirements)
-3. [Python Environment](#python-environment)
-4. [PostgreSQL Setup](#postgresql-setup)
-5. [IMDB Dataset (for JOB)](#imdb-dataset-for-job)
-6. [TPC-DS Dataset](#tpc-ds-dataset)
-7. [JOB Benchmarks (C1-JOB)](#job-benchmarks-c1-job)
-8. [TPC-DS Benchmarks (C1-tpcds)](#tpc-ds-benchmarks-c1-tpcds)
-9. [C2 — Failure Analysis](#c2--failure-analysis)
-10. [C3 — Adaptive Simulation](#c3--adaptive-simulation)
-11. [Generate Paper Figures](#generate-paper-figures)
-12. [Results Summary](#results-summary)
-13. [Path Configuration](#path-configuration)
-14. [Viewing the Report](#viewing-the-report)
+Open these files in a browser — everything is pre-computed:
+
+| File | What You'll See |
+|------|----------------|
+| `docs/project_overview.html` | **Start here.** Interactive 8-tab report covering all contributions with charts and explanations |
+| `results/benchmark_results.html` | Per-query JOB benchmark charts (NI and IX) |
+| `results/c2_analysis.txt` | Failure mode analysis — why Simpli² breaks and when |
+| `results/c3_simulation.txt` | Rule-based C3 results across all 4 scenarios |
+| `results/c4_benchmark.txt` | Statistics-based C4 join ordering — 22.3% improvement |
+| `results/c5_simulation.txt` | ML-based C5 results vs C3 |
+| `results/c5_ablation.txt` | Ablation: does adding C6 topology features help? |
+| `results/c7_regret.txt` | Thompson Sampling bandit convergence results |
+| `results/halo_simulation.txt` | HALO unified framework — layer routing breakdown and totals |
+| `results/significance.txt` | **Paper-grade stats:** paired Wilcoxon, Holm-corrected p-values, bootstrap 95% CIs, geometric-mean speedups, Q28b sensitivity |
+| `results/penalty_sensitivity.csv` | Headline gains at penalties {60,120,300,600,1200}s — robustness check |
+| `results/job_results_*_multitrial.csv` | Per-query medians + IQR over 5 trials (when available) |
+| `notes/timeout_plans.txt` | EXPLAIN plans for the 20 catastrophic timeouts — evidence for C2 |
+
+All result CSVs are also in `results/` if you want to explore raw numbers.
+
+---
+
+## What We Built
+
+### The Problem
+Simpli² works great on OLTP queries (JOB/IMDB, +26.5% vs PG) but we found it fails on two completely different scenarios:
+1. **Indexed JOB queries** — forces wrong join order, blocks index nested-loop joins → 9 timeouts, 10× slower
+2. **TPC-DS star-schema queries** — heuristic designed for network schemas breaks on hub-and-spoke topology → 11 timeouts
+
+### Our Contributions
+
+**In the workshop paper** (`paper/main.tex`):
+
+| # | Name | Type | Headline result |
+|---|------|------|-----------------|
+| C1 | TPC-DS Evaluation | Benchmark | First TPC-DS test of Simpli²; rewriter handles only 46/99 non-CTE queries — the rest are SQL parse/scope errors, not algorithmic failures. |
+| C2 | Failure Characterization | Analysis | Three failure modes: (a) rewriter compatibility, (b) JOB indexed + n_fkfk≥2 algorithmic timeouts, (c) mild TPC-DS algorithmic regression on rewriter-handled queries. |
+| C3 | Rule-Based Adaptive Switcher | Rule-based | 3 rules. Avoids all 9 JOB-IX timeouts and all 50 TPC-DS rewriter-failures. **Held-out evaluation: rules transfer cleanly across benchmarks** (gap ≈ 0% on JOB→TPC-DS; 49% better than PG on TPC-DS→JOB). |
+| C4 | Selectivity-Weighted Sort Key | Statistics-based | Replaces \|FK\|/2^T using `pg_stats`. **+22.3% on TPC-DS rewritten subset, ≈0% on JOB** — workload-dependent. |
+
+**In the extended technical report** (`docs/project_overview.html`, NOT in paper):
+
+| # | Name | Caveat |
+|---|------|--------|
+| C5+C6 | LR Switching + Graph Topology Features | In-sample-tuned thresholds; cross-benchmark accuracy 40.1%. |
+| C7 | Thompson Sampling Bandit | Closed-loop simulation with informed priors derived from same data. |
+| HALO | Hierarchical 4-Layer Framework | Layer 3 (bandit) updated with oracle labels; mean gain ±60s = statistically zero. |
+
+### Final Numbers (single-trial, with multi-trial validation)
+
+| System | Total Penalty (all 4 scenarios, P=300s) | vs PostgreSQL |
+|--------|----------------------------------------|---------------|
+| Pure Simpli² | 24,513 s | −73% worse |
+| Pure PostgreSQL | 14,182 s | baseline |
+| **C3 Rule-Based** | **13,816 s** | **+2.6% (single-trial)** / −2.9% (multi-trial — JOB-NI variance) |
+| C4 (TPC-DS rewritten subset) | 105.7 s vs S²=136.1 s | +22.3% better |
+
+Multi-trial reveals JOB-NI is a high-variance scenario where Simpli² is more cache-state-sensitive than single-trial measurement detected. JOB-IX, TPC-DS-NI, and TPC-DS-IX are reproducible (mean abs deviation ≤ 10%).
 
 ---
 
 ## Repository Structure
 
+Each subfolder has its own `README.md` with a detailed file index. Top level:
+
 ```
 DB Project/
+├── README.md                  ← this file (front door)
+├── Makefile                   ← reproducibility entry-points (make help)
+├── Dockerfile                 ← pinned PostgreSQL 16 + Python 3.11
+├── requirements.txt           ← pinned scikit-learn 1.4.2, scipy 1.13.1, etc.
+├── EC2_SETUP.md               ← AWS EC2 setup walkthrough
+├── DB Internal Paper.pdf      ← the original Simpli² paper, for reference
 │
-├── README.md
-├── .gitignore
+├── paper/                     ← workshop paper source (C1+C2+C3+C4 scope)
+│   └── README.md              ← paper-folder index
+├── docs/                      ← interactive HTML reports
+│   └── README.md              ← docs-folder index
+├── experiments/               ← analysis & benchmark scripts (27 .py files)
+│   └── README.md              ← scripts grouped by contribution (C1..C7+HALO)
+├── results/                   ← pre-computed outputs (CSVs, TXTs, JSON, HTML)
+│   └── README.md              ← per-file index
+├── notes/                     ← investigation notes (EXPLAIN dumps, anomalies)
+│   └── README.md              ← notes index
 │
-├── Simpli-Squared/                    ← original repo (READ-ONLY — do not modify)
-│   ├── simplycity-Simplified.py      ← core JOB algorithm
-│   ├── sql-generator.py              ← plan → SQL rewriter
-│   ├── plans.txt                     ← generated join plans (113 JOB queries)
-│   └── output-queries/               ← 113 rewritten JOB SQL files
-│
-├── imdb/                              ← IMDB schema & loader (CSVs excluded — see setup)
-│   ├── schema.sql                    ← CREATE TABLE statements
-│   ├── fkindexes.sql                 ← 23 FK indexes (indexed scenario)
-│   └── load_imdb.py                  ← loads CSVs into PostgreSQL
-│
-├── tpcds/                             ← TPC-DS setup
-│   ├── simpli2_tpcds.py              ← Simpli² adapter for TPC-DS
-│   ├── load_tpcds.py                 ← loads .dat files into PostgreSQL
-│   ├── fkindexes.sql                 ← 87 FK indexes (indexed scenario)
-│   ├── queries/                      ← 99 original TPC-DS SQL queries
-│   └── output-queries/               ← rewritten queries (auto-generated)
-│
-├── experiments/
-│   ├── run_benchmark.py              ← JOB benchmark runner
-│   ├── run_tpcds_benchmark.py        ← TPC-DS benchmark runner
-│   ├── analyze_c2.py                 ← C2 failure condition analysis
-│   └── adaptive_c3.py               ← C3 adaptive policy simulation
-│
-├── results/                           ← pre-computed outputs (committed)
-│   ├── job_results_nonindexed.csv
-│   ├── job_results_indexed.csv
-│   ├── tpcds_results_nonindexed.csv
-│   ├── tpcds_results_indexed.csv
-│   ├── c2_features.csv
-│   ├── c2_analysis.txt
-│   ├── c3_simulation.csv
-│   ├── c3_simulation.txt
-│   └── benchmark_results.html        ← interactive report (7 tabs, open in browser)
-│
-└── paper/
-    ├── main.tex                       ← LaTeX paper
-    ├── refs.bib
-    ├── gen_figures.py                 ← generates PDF figures from results CSVs
-    └── figures/                       ← generated PDF figures
+├── imdb/                      ← IMDB schema + loader (CSVs NOT included, 4.8 GB)
+├── tpcds/                     ← TPC-DS schema, queries, rewriter, indexes
+└── Simpli-Squared/            ← original paper's code (READ-ONLY)
 ```
 
+### Quick navigation
+
+| What you want | Where to look |
+|---------------|---------------|
+| 30-second overview of findings | `results/SUMMARY.md` |
+| Interactive report with charts | `docs/project_overview.html` |
+| Statistical analysis (Wilcoxon, CIs, geomean) | `results/significance.txt` |
+| Held-out C3 generalization test | `results/c3_holdout.txt` |
+| Per-query C3 routing detail | `results/c3_routing_summary.txt` |
+| Workshop paper source | `paper/main.tex` |
+| Run smoke tests | `make test` |
+
 ---
 
-## Requirements
+## Paper-scope contributions (C1–C4)
 
-**Our hardware (EC2 g4dn.4xlarge):**
-- 16 vCPU, 64 GB RAM, 225 GB NVMe SSD, Ubuntu 22.04
+### C1 — TPC-DS Evaluation
+The original Simpli² paper only tested on JOB (IMDB, 113 OLTP queries). We ran it on TPC-DS
+(99 analytical star-schema queries) — the first time this has been done.
 
-**Minimum recommended:**
-- 16 GB RAM (32 GB+ preferred for TPC-DS)
-- 100 GB free disk (IMDB ~10 GB extracted; TPC-DS SF1 ~3 GB)
-- PostgreSQL 14+
-- Python 3.9+, Miniconda or Anaconda
+**Finding (corrected after post-hoc analysis):** Of 71 non-CTE TPC-DS queries:
+- 25 produce **SQL rewriter parse/scope errors** (not algorithmic timeouts) — the rewriter cannot handle subqueries with aggregates, window functions, or non-standard date arithmetic.
+- 46 produce valid rewritten SQL. On these, Simpli² runs at 0.87–0.94× geometric-mean speedup vs PG (mild regression, not catastrophe).
+
+The original headline "−10.5% TPC-DS regression" conflated parse errors (charged 300s timeout penalty each) with algorithmic regression. See `results/tpcds_corrected.txt`.
+
+### C2 — Failure Characterization
+We analysed all 212 queries and extracted structural features (`n_tables`, `n_joins`, `n_fkpk`,
+`n_fkfk`, `density`). **Three failure modes:**
+
+- **Mode 1 — Rewriter compatibility (TPC-DS):** 25/99 queries fail at SQL parse time.
+- **Mode 2 — Index-blocked NL joins (JOB + Indexed):** when FK indexes exist, Simpli²'s forced order blocks index NL routing. All 9 algorithmic timeouts have `n_fkfk ≥ 2` with indexes (statistically significant, p < 10⁻⁹, geomean 0.23×).
+- **Mode 3 — Star-topology mild regression:** on the 46 rewriter-handled TPC-DS queries with `n_fkfk = 0`, Simpli²'s cost function cannot disambiguate fact vs. dimension tables. Mild ~15% per-query regression.
+
+### C3 — Rule-Based Adaptive Switcher (Rule-based)
+4 if-else rules derived from C2's findings (R1-R3 in the original C3; R4 added after multi-trial failure analysis). All rules are **purely structural** — no benchmark name hardcoded.
+
+```
+R1: CTE / unparseable                  → PostgreSQL  (Simpli² cannot rewrite CTEs)
+R2: indexed AND n_fkfk ≥ 2             → PostgreSQL  (index NL join blocking risk)
+R3: n_fkfk=0 AND n_tables ≥ 5          → PostgreSQL  (star-schema topology)
+R4: not indexed AND n_fkfk ≥ 2
+    AND n_tables ≥ 8                   → PostgreSQL  (high-variance JOB-NI guardrail;
+                                                     family-blind validated, p<0.01)
+Default:                                → Simpli²
+```
+
+**Results (penalty-adjusted, 300s per timeout, all 4 scenarios):**
+- Single-trial overall: PG=14,182s, S²=24,513s, **C3=13,816s** (+2.6% vs PG)
+- Multi-trial overall:  PG=13,703s, S²=24,795s, C3=14,095s, **C3-v2 (with R4)=13,701s** (+0.0% vs PG)
+- C3 (R1-R3) avoids all 9 algorithmic JOB-IX timeouts and all 50 TPC-DS rewriter-failure queries
+- R4 recovers JOB-NI under multi-trial conditions (validated by family-based blind test: 19/20 splits positive, p<0.01)
+
+**Held-out generalization** (`results/c3_holdout.txt`): rules trained on JOB and applied to TPC-DS give essentially the same total as PG (gap −0.01%); reverse direction gives 49% better than PG on held-out JOB. Rules transfer.
+
+**Two refinement attempts both REJECTED** by family-based blind test:
+- R2-split (R2a + R2b): in-sample +14.84s, blind 0/20 splits positive
+- R2 threshold raise (≥3): in-sample worse, 19/20 splits picked R2=2 themselves
+
+These null results confirm R1-R4 are well-calibrated.
+
+### C4 — Selectivity-Weighted Cost Model (Statistics-based)
+Replaces Simpli²'s `|FK| / 2^T` sort key with a selectivity-aware key using
+PostgreSQL's built-in `pg_stats` table (already populated by `ANALYZE`).
+
+```
+# Join selectivity:
+sel(A.col = B.col) = [1 / max(NDV_A, NDV_B)] × (1 − null_frac_A) × (1 − null_frac_B)
+
+# New sort key (pick table with smallest key next):
+key_c4(T, J) = |T| × min_{B ∈ joined_set} sel(T, B)
+```
+
+This is a single round-trip to `pg_stats` per query — no cardinality estimation, just statistics
+that PostgreSQL already collects.
+
+**Results across both benchmarks:**
+
+| Benchmark | C4 vs S² Baseline | C4 vs PG | Interpretation |
+|-----------|------------------|---------|----------------|
+| TPC-DS    | +22.3% (105.7s vs 136.1s) | +11.7% | Large win — star schema, big intermediate results |
+| JOB (IMDB)| ~0% (153.95s vs 153.75s) | −9.2% | No improvement — OLTP, data in cache |
+
+**Finding:** C4 selectivity ordering is most beneficial for analytical workloads (TPC-DS star schema) where different join orderings create dramatically different intermediate result sizes. For OLTP-style queries (JOB), data fits in the warm buffer cache and all orderings have similar cost.
 
 ---
 
-## Python Environment
+## Extended technical report (NOT in workshop paper)
+
+The contributions below remain in this repository for reference. Each carries
+a methodology caveat that prevented its inclusion in the workshop paper.
+See `docs/project_overview.html` for the interactive versions with banners
+explaining each caveat.
+
+### C5 — Logistic Regression Switching Policy (ML-based)
+Replaces C3's 3 hard-coded rules with a trained logistic regression model.
+
+**Feature vector (14 dimensions):**
+- Base (8): `n_tables`, `n_joins`, `n_fkpk`, `n_fkfk`, `fkfk_frac`, `density`, `has_index`, `schema_type`
+- C6 topology (3): `dc_max`, `star_score`, `fkfk_clique_density`
+- Interactions (3): `n_fkfk × has_index`, `n_tables × has_index`, `star_score × schema_type`
+
+**Key design choice — per-scenario thresholds:**
+A single global threshold gets dominated by timeout-avoidance pressure (300s each).
+We optimise a separate threshold per (benchmark × indexed) combination:
+
+| Scenario | Threshold τ* | Interpretation |
+|----------|-------------|----------------|
+| JOB non-indexed | 0.52 | Aggressive — use Simpli² more often |
+| JOB indexed | 0.42 | Very aggressive — recover the 15 missed C3 wins |
+| TPC-DS non-indexed | 0.79 | Conservative — avoid star-schema timeouts |
+| TPC-DS indexed | 0.71 | Conservative |
+
+**Training:** 307 (query, scenario) samples, sklearn `LogisticRegression(solver='lbfgs',
+class_weight='balanced')`, 5-fold stratified CV, C tuned from {0.01, 0.1, 1, 5, 10}.
+
+**Result:** C5 = 13,780s total — beats C3 by 36 seconds.
+
+**Cross-benchmark generalization test (honest evaluation):**
+We ran a stricter evaluation: train on one benchmark, test on the other (zero overlap).
+Result: avg accuracy 40.1% vs CV accuracy 66.4% — a 26.3pp gap.
+
+| Evaluation | Accuracy | Notes |
+|-----------|----------|-------|
+| 5-fold CV (standard) | 66.4% | Train/test see both benchmarks |
+| Train JOB → Test TPC-DS | 51.2% | Truly unseen |
+| Train TPC-DS → Test JOB | 28.9% | Near random |
+
+**Finding:** C5 learned benchmark-specific patterns rather than truly general optimizer signals.
+With only 307 samples across two structurally different benchmarks, the model cannot generalize.
+This explains why C3 (domain knowledge, 3 rules) is more robust: it encodes *why* CE-free optimizers
+fail, not correlation patterns from limited data.
+
+### C6 — Graph Topology Features
+Mathematical features computed from the join graph (tables = nodes, join conditions = edges).
+These feed into C5 as additional features.
+
+```
+dc_max              = max_node degree / (n_nodes − 1)       # degree centrality
+star_score          = (|FK→PK edges| / |all edges|)
+                      × (hub_degree / (n_nodes − 1))
+fkfk_clique_density = n_fkfk / C(n_fact_tables, 2)          # C(n,2) = n(n-1)/2
+```
+
+**Ablation result:** The topology features save an additional 81 seconds in total penalty
+vs the base 8-feature model, even though raw CV accuracy drops by 0.3pp. They help route
+the expensive boundary-case misclassifications correctly.
+
+### C7 — Thompson Sampling Bandit (Online Adaptive)
+Adds online learning: the optimizer updates its beliefs from real execution outcomes.
+No retraining needed — it adapts automatically to workload shifts.
+
+**4-arm Beta-Bernoulli bandit** (one arm per scenario combination):
+
+```
+# Informed priors from C2 empirical win rates:
+JOB non-indexed:  Beta(41, 73)   → E[θ] = 0.36
+JOB indexed:      Beta(23, 81)   → E[θ] = 0.22
+TPC-DS non-ix:    Beta(40, 29)   → E[θ] = 0.58
+TPC-DS indexed:   Beta(37, 30)   → E[θ] = 0.55
+
+# Per query: sample θ̃ ~ Beta(α, β), use Simpli² if θ̃ > 0.5
+# After execution: α += reward, β += (1 − reward)
+
+# Contextual variant blends C5's probability as additional prior:
+α_eff = α + κ · P_C5(x_q)     # κ = 10
+β_eff = β + κ · (1 − P_C5(x_q))
+```
+
+**Result:** Simple bandit converges at step ~27, contextual converges immediately.
+Regret grows O(log T) — proven Thompson Sampling bound.
+
+### HALO — Hierarchical Adaptive Layered Optimizer (Unified Framework)
+HALO synthesizes all contributions into a single 4-layer decision pipeline:
+
+```
+QUERY
+  │
+  Layer 0 — Safety Gate (always runs)
+  │   CTE or unparseable → route to PostgreSQL unconditionally
+  │
+  Layer 1 — Feature Extraction (C2 + C6)
+  │   Compute 14-dimensional feature vector: structural + topology + scenario
+  │
+  Layer 2 — Static Routing (C5 + C3 fallback)
+  │   |P_C5 − τ*| ≥ ε (=0.15) → use C5 decision (high confidence: 121 queries)
+  │   else → fall back to C3 rules (low confidence boundary: 213 queries)
+  │
+  Layer 3 — Online Adaptation (C7 bandit, optional)
+      |θ̃ − 0.5| > δ (=0.20) → override Layer 2 if bandit strongly disagrees
+      Updates Beta posteriors after each execution
+```
+
+**Layer routing on the full 424-query dataset:**
+- L0 safety (CTE/unparseable): 90 queries → always PostgreSQL
+- L2 C5 high-confidence: 121 queries
+- L2 C3 fallback (boundary zone): 213 queries
+- L3 bandit override rate: ~7.8% of bandit-eligible queries
+
+**Results:**
+- HALO-static total: **13,814.71s** (−2.6% vs PostgreSQL)
+- HALO-full (with bandit): **13,824.25s ±60.17s** (−9.5s additional saving on average)
+- Zero catastrophic timeouts added vs baseline
+
+**Research value:** HALO shows that CE-free optimization benefits from *hierarchical*
+decision-making — hard safety rules, then high-confidence ML, then domain fallback, then
+online adaptation. Each layer recovers different types of cases.
+
+---
+
+## Setup (Only Needed to Re-Run Experiments)
+
+### Python Environment
 
 ```bash
-# Create the conda environment
 conda create -n db-internals python=3.11 -y
 conda activate db-internals
-
-# Install dependencies
-pip install psycopg2-binary pandas matplotlib seaborn termcolor
+pip install psycopg2-binary pandas matplotlib seaborn termcolor scikit-learn
 ```
 
-All experiment commands use `conda run -n db-internals python ...`.
-
----
-
-## PostgreSQL Setup
+### PostgreSQL Setup
 
 ```bash
-# Install PostgreSQL 16
 sudo apt install -y postgresql-16
 sudo systemctl start postgresql
-sudo systemctl enable postgresql
-
-# Set password
 sudo -u postgres psql -c "ALTER USER postgres PASSWORD 'postgres';"
-
-# Create databases
 sudo -u postgres createdb imdb
 sudo -u postgres createdb tpcds
 ```
 
-**Configure PostgreSQL** — find your config file with
-`sudo -u postgres psql -c "SHOW config_file;"` then edit it:
+Edit `postgresql.conf` (find with `sudo -u postgres psql -c "SHOW config_file;"`):
 
 ```ini
-# Memory — tune to ~25% RAM for shared_buffers
-shared_buffers          = 16GB     # 4GB on 16 GB machine
-work_mem                = 4GB      # 1GB on 16 GB machine
-effective_cache_size    = 48GB     # 12GB on 16 GB machine
-
-# Critical — benchmark scripts override join_collapse_limit per-run,
-# but the system default must be 1
-from_collapse_limit     = 1
-join_collapse_limit     = 1
-
-# Diagnostics
-track_io_timing         = on
-geqo_threshold          = 18
+shared_buffers        = 16GB    # ~25% of RAM
+work_mem              = 4GB
+effective_cache_size  = 48GB
+from_collapse_limit   = 1       # CRITICAL
+join_collapse_limit   = 1       # CRITICAL
+track_io_timing       = on
 ```
 
-```bash
-sudo systemctl restart postgresql
-```
-
----
-
-## IMDB Dataset (for JOB)
-
-The IMDB CSV files (~10 GB extracted) are **not included** in this repo.
+### IMDB Dataset (for JOB benchmark)
 
 ```bash
-# Step 1 — Download (from CWI / Leis et al. JOB dataset)
-cd imdb/
+cd "imdb/"
 wget https://bonsai.cedardb.com/job/imdb.tgz
-
-# Step 2 — Extract
 tar -xzf imdb.tgz
-cd ..
-
-# Step 3 — Create schema
-psql -U postgres -d imdb -f imdb/schema.sql
-
-# Step 4 — Load CSVs (~10–15 min for 36 M rows)
-conda run -n db-internals python imdb/load_imdb.py
-```
-
-> **Note:** The `role_type` table has its column renamed from `role` to `role_t`
-> in `imdb/schema.sql` already. If you load from a different source you may
-> need: `ALTER TABLE role_type RENAME COLUMN role TO role_t;`
-
-**Verify:**
-```bash
-psql -U postgres -d imdb -c "SELECT COUNT(*) FROM title;"
+psql -U postgres -d imdb -f schema.sql
+conda run -n db-internals python load_imdb.py
+# Verify: psql -U postgres -d imdb -c "SELECT COUNT(*) FROM title;"
 # Expected: ~2,528,312 rows
 ```
 
----
-
-## TPC-DS Dataset
-
-TPC-DS data is generated with **dsdgen** (the official TPC data generator).
-The `.dat` files are **not included** in this repo.
-
-### Step 1 — Download and compile dsdgen
-
-The TPC-DS toolkit requires accepting TPC's license agreement.
-
-1. Visit **tpc.org** → TPC-DS → Download Tools
-2. Extract the archive, then compile:
-   ```bash
-   cd DSGen-software-code-3.2.0rc1/tools
-   make
-   ```
-
-### Step 2 — Generate data at Scale Factor 1
+### TPC-DS Dataset
 
 ```bash
-mkdir -p ~/tpcds-data
-
-# Generates ~3 GB of .dat files (SF1)
+# Generate data with dsdgen (download toolkit from tpc.org, accept license)
+cd DSGen-software-code-3.2.0rc1/tools && make
 ./dsdgen -SCALE 1 -DIR ~/tpcds-data -TERMINATE N
-```
 
-### Step 3 — Create schema and load data
-
-The TPC-DS DDL is in the toolkit at `tools/tpcds.sql`:
-```bash
-psql -U postgres -d tpcds -f /path/to/DSGen-software-code-3.2.0rc1/tools/tpcds.sql
-```
-
-Then load:
-```bash
-# If your data is not at ~/tpcds-data, update TPCDS_DIR in tpcds/load_tpcds.py first
+# Load into PostgreSQL
+psql -U postgres -d tpcds -f /path/to/tpcds.sql  # DDL from toolkit
 conda run -n db-internals python tpcds/load_tpcds.py
-# Takes ~5 min at SF1
-```
-
-**Verify:**
-```bash
-psql -U postgres -d tpcds -c "SELECT COUNT(*) FROM store_sales;"
+# Verify: psql -U postgres -d tpcds -c "SELECT COUNT(*) FROM store_sales;"
 # Expected: ~2,880,404 rows
 ```
 
-### Step 4 — Generate Simpli² rewritten queries
-
-```bash
-conda run -n db-internals python tpcds/simpli2_tpcds.py
-# Writes rewritten SQL to tpcds/output-queries/
-# CTE queries (28 of 99) are copied as-is — Simpli² cannot rewrite CTEs
-```
-
 ---
 
-## JOB Benchmarks (C1-JOB)
+## Running Experiments
 
-Run inside **tmux** for long jobs: `tmux new -s bench`, detach with `Ctrl+B D`.
+All commands assume you are in the `DB Project/` directory.
 
-### Non-indexed
+### Benchmarks (C1)
 
 ```bash
+# JOB non-indexed (~10-15 min)
 conda run -n db-internals python experiments/run_benchmark.py nonindexed
-```
 
-- Output: `results/job_results_nonindexed.csv`, `results/benchmark_nonindexed.log`
-- Runtime: ~10–15 min
-- Our result: PG = 289.66 s → Simpli² = 212.85 s (**+26.5%**)
-
-### Indexed
-
-Apply FK indexes first, then run:
-
-```bash
+# JOB indexed (apply indexes first)
 psql -U postgres -d imdb -f imdb/fkindexes.sql
-
 conda run -n db-internals python experiments/run_benchmark.py indexed
-```
 
-- Output: `results/job_results_indexed.csv`, `results/benchmark_indexed.log`
-- Runtime: ~5–10 min (PG is fast with indexes)
-- Our result: PG = 140.73 s → Simpli² = 1,466.38 s (**PG wins 10×**)
-
-**To drop FK indexes** before re-running non-indexed:
-```bash
-psql -U postgres -d imdb -c "
-  SELECT 'DROP INDEX IF EXISTS ' || indexname || ';'
-  FROM pg_indexes WHERE schemaname='public' AND indexname LIKE 'fk_%'
-" -t -A | psql -U postgres -d imdb
-```
-
----
-
-## TPC-DS Benchmarks (C1-TPC-DS)
-
-### Non-indexed
-
-```bash
+# TPC-DS non-indexed (~30-90 min, many timeouts expected)
 conda run -n db-internals python experiments/run_tpcds_benchmark.py nonindexed
-```
 
-- Output: `results/tpcds_results_nonindexed.csv`, `results/tpcds_benchmark_nonindexed.log`
-- Runtime: **30–90 min** (21 PG queries and 32 S² queries hit the 300 s timeout)
-- Our result: PG = 438.21 s raw → Simpli² = 484.21 s raw (**S² loses −10.5%**)
-
-### Indexed
-
-```bash
-# Index creation takes ~5–10 min (87 indexes across 3 large fact tables)
+# TPC-DS indexed
 psql -U postgres -d tpcds -f tpcds/fkindexes.sql
-
 conda run -n db-internals python experiments/run_tpcds_benchmark.py indexed
 ```
 
-- Output: `results/tpcds_results_indexed.csv`, `results/tpcds_benchmark_indexed.log`
-- Our result: PG = 413.12 s → Simpli² = 449.22 s (**S² loses −8.7%**)
-
----
-
-## C2 — Failure Analysis
-
-Requires all four benchmark result CSVs **and** live database connections
-to `imdb` and `tpcds` (reads PK metadata from `information_schema`).
+### Analysis & Simulation (C2, C3, C5, C6, C7 — no DB needed)
 
 ```bash
+# C2: failure analysis (needs live DB for FK metadata)
 conda run -n db-internals python experiments/analyze_c2.py
-```
 
-- Output: `results/c2_features.csv`, `results/c2_analysis.txt`
-- Runtime: ~1 min
+# C6: compute graph topology features, extend c2_features.csv
+conda run -n db-internals python experiments/graph_features_c6.py
 
-**What it produces:**
-- Per-query structural features: `n_tables`, `n_joins`, `n_fkpk`, `n_fkfk`, `density`
-- Grouped speedup/win-rate/timeout statistics by `n_fkfk`
-- Identifies two orthogonal failure modes:
-  1. **JOB + indexed, `n_fkfk ≥ 2`** → index NL join blocking (avg 0.41× speedup, all 9 timeouts)
-  2. **TPC-DS, `n_fkfk = 0`, `n_tables ≥ 5`** → star-topology misidentification (all 11 extra timeouts)
-- Key positive finding: TPC-DS queries with `n_fkfk ≥ 1` achieve **100% win rate, 0 timeouts**
-
----
-
-## C3 — Adaptive Simulation
-
-Requires `results/c2_features.csv` and all four benchmark CSVs.
-**No database connection needed** — pure post-hoc simulation.
-
-```bash
+# C3: rule-based simulation (seconds, reads existing CSVs)
 conda run -n db-internals python experiments/adaptive_c3.py
+
+# C5: train logistic regression + simulate all 4 scenarios
+conda run -n db-internals python experiments/classifier_c5.py
+
+# C5 ablation: compare base vs full feature set
+conda run -n db-internals python experiments/ablation_c5.py
+
+# C7: Thompson Sampling simulation
+conda run -n db-internals python experiments/bandit_c7.py
+
+# HALO: unified framework simulation (static + full with bandit)
+conda run -n db-internals python experiments/halo.py
 ```
 
-- Output: `results/c3_simulation.csv`, `results/c3_simulation.txt`
-- Runtime: seconds (no queries executed)
-
-**Decision rules (applied in order):**
-
-| Rule | Condition | Route to |
-|------|-----------|----------|
-| R1 | CTE query or SQL unparseable | PostgreSQL |
-| R2 | Indexed scenario AND `n_fkfk ≥ 2` | PostgreSQL |
-| R3 | TPC-DS AND `n_fkfk = 0` AND `n_tables ≥ 5` | PostgreSQL |
-| Default | — | Simpli² |
-
-> **Simulation note:** For each query the script selects the already-measured
-> PG or Simpli² time based on the rule above. This is equivalent to a real
-> adaptive router because all queries execute independently on a static dataset.
-> If the chosen mode timed out, the script falls back to the other mode's time.
-
-**Our results (penalty-adjusted totals, 300 s per timeout):**
-
-| Scenario | Pure PG | Pure S² | C3 Hybrid | vs PG | vs S² |
-|----------|---------|---------|-----------|-------|-------|
-| JOB NI | 589.66 s | 212.85 s | **212.85 s** | +63.9% | ±0% |
-| JOB IX | 140.73 s | 4,166.38 s | **145.72 s** | −3.5% | +96.5% |
-| TPC-DS NI | 6,738.21 s | 10,084.21 s | **6,745.25 s** | −0.1% | +33.1% |
-| TPC-DS IX | 6,713.12 s | 10,049.22 s | **6,712.46 s** | ±0% | +33.2% |
-| **All** | **14,181.72 s** | **24,512.65 s** | **13,816.28 s** | **+2.6%** | **+43.6%** |
-
----
-
-## Generate Paper Figures
-
-Requires `results/*.csv` (pre-computed, already in the repo).
+### C4 Live Benchmark (needs TPC-DS DB running)
 
 ```bash
-conda run -n db-internals python paper/gen_figures.py
-# Writes 4 PDF figures to paper/figures/
+# First generate C4-rewritten queries
+conda run -n db-internals python tpcds/simpli2_tpcds_c4.py
+
+# Then benchmark C4 vs S² baseline vs PG native
+conda run -n db-internals python experiments/run_c4_benchmark.py
 ```
-
-| Figure file | Content |
-|-------------|---------|
-| `tpcds_scatter.pdf` | Per-query PG/S² ratio for TPC-DS (NI and IX) |
-| `job_fkfk_bar.pdf` | JOB average speedup grouped by FK–FK join count |
-| `tpcds_fkfk_bar.pdf` | TPC-DS speedup and timeout count by FK–FK count |
-| `c3_overall.pdf` | C3 vs PG vs Simpli² across all four scenarios |
-
-**To compile the paper in Overleaf:**
-1. Upload `paper/main.tex` and `paper/refs.bib`
-2. Create a `figures/` folder and upload all four PDFs
-3. Compiler: **pdfLaTeX**
-
----
-
-## Results Summary
-
-Pre-computed results are committed to `results/`. You can inspect them without
-re-running any benchmarks.
-
-Open `results/benchmark_results.html` in a browser for the full interactive
-report (7 tabs: JOB NI · JOB IX · TPC-DS NI · TPC-DS IX · Summary · C2 · C3).
 
 ---
 
 ## Path Configuration
 
-Several scripts contain hardcoded paths matching our EC2 setup.
-Before running on a different machine, update these:
-
-| Script | Line(s) to update | Default value |
-|--------|-------------------|---------------|
-| `imdb/load_imdb.py` | `IMDB_DIR` | `/home/ubuntu/DB Project/imdb` |
-| `tpcds/load_tpcds.py` | `TPCDS_DIR` | `/home/ubuntu/tpcds-data` |
-| `tpcds/simpli2_tpcds.py` | `QUERY_DIR`, `OUTPUT_DIR` | `/home/ubuntu/DB Project/tpcds/...` |
-| `experiments/run_benchmark.py` | `JOB_QUERY_DIR`, `SIMPLI2_QUERY_DIR`, `RESULTS_DIR` | `/home/ubuntu/DB Project/...` |
-| `experiments/run_tpcds_benchmark.py` | `QUERY_DIR`, `SIMPLI2_QUERY_DIR`, `RESULTS_DIR` | `/home/ubuntu/DB Project/...` |
-| `experiments/analyze_c2.py` | `RESULTS_DIR`, `JOB_QUERY_DIR`, `TPCDS_QUERY_DIR` | `/home/ubuntu/DB Project/...` |
-| `experiments/adaptive_c3.py` | `RESULTS_DIR` | `/home/ubuntu/DB Project/results` |
+Scripts default to `/home/ubuntu/DB Project/`. If running on a different machine,
+update the `BASE` constant at the top of each script.
 
 ---
 
-## Known Issues
+## Common Issues
 
 | Symptom | Fix |
 |---------|-----|
-| `column "role" does not exist` on IMDB load | Run `ALTER TABLE role_type RENAME COLUMN role TO role_t;` |
-| Query 28b times out in JOB native mode | Expected finding — PG's CE fails on `!=` predicates; Simpli² solves it in 1.49 s |
-| Simpli² much slower in JOB indexed mode | Expected — forced join order blocks index nested-loop joins |
-| `psql: Peer authentication failed` | Use full DSN: `psql -U postgres -h localhost -d imdb` |
-| TPC-DS load skips tables | Check that `TPCDS_DIR` points to the directory containing `.dat` files |
-
----
-
-## GitHub Setup Note
-
-The `Simpli-Squared/` directory is itself a git repository (cloned from
-[Asoke26/Simpli-Squared](https://github.com/Asoke26/Simpli-Squared)).
-When you push this project to GitHub, git will treat it as an
-**unregistered submodule** and the folder will appear empty to others.
-
-**To fix this before your first push:**
-```bash
-# Option A — Use a proper git submodule (recommended)
-git rm -r --cached Simpli-Squared
-git submodule add https://github.com/Asoke26/Simpli-Squared Simpli-Squared
-git commit -m "Add Simpli-Squared as git submodule"
-
-# Cloners will then run:
-git clone --recurse-submodules <your-repo-url>
-```
-
-```bash
-# Option B — Flatten into regular files (simpler but loses upstream link)
-rm -rf Simpli-Squared/.git
-git add Simpli-Squared/
-git commit -m "Include Simpli-Squared as regular files"
-```
+| `column "role" does not exist` | `ALTER TABLE role_type RENAME COLUMN role TO role_t;` |
+| `psql: Peer authentication failed` | Add `-h localhost` to your psql command |
+| TPC-DS load skips tables | Check `TPCDS_DIR` in `tpcds/load_tpcds.py` points to `.dat` files |
+| Q28b times out in JOB native | Expected — PG's CE fails on `!=` predicates; Simpli² solves in 1.49s |
+| Simpli² slow in JOB indexed | Expected finding — forced join order blocks index NL joins |
+| Module not found (sklearn etc.) | `pip install scikit-learn` inside the conda env |
 
 ---
 
 ## Citation
 
-Please also cite the original paper this work extends:
+This work extends:
 
 ```bibtex
 @inproceedings{datta2024simplisquared,
