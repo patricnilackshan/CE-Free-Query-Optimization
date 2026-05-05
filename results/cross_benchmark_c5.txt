@@ -1,0 +1,33 @@
+=================================================================
+OPTION 2 — CROSS-BENCHMARK EVALUATION (train ≠ test benchmark)
+=================================================================
+
+  Each split tests on data the model has NEVER seen during training.
+  JOB samples: 225  |  TPC-DS samples: 82
+
+─────────────────────────────────────────────────────────────────
+SPLIT A: Train on JOB → Test on TPC-DS
+─────────────────────────────────────────────────────────────────
+
+─────────────────────────────────────────────────────────────────
+SPLIT B: Train on TPC-DS → Test on JOB
+─────────────────────────────────────────────────────────────────
+
+=================================================================
+SUMMARY — Honest Accuracy Comparison
+=================================================================
+  Evaluation method                         Test accuracy
+  --------------------------------------------------------
+  CV accuracy (original C5, 5-fold)                 66.4%  ← reported in paper
+  Cross-bench: train JOB, test TPC-DS               51.2%  ← truly unseen
+  Cross-bench: train TPC-DS, test JOB               28.9%  ← truly unseen
+
+  Interpretation:
+  Cross-benchmark accuracy uses ZERO overlap between train and test.
+  If close to CV accuracy → the model genuinely generalises.
+  If much lower → the model was relying on benchmark-specific patterns.
+
+  CV accuracy:          66.4%
+  Avg cross-benchmark:  40.1%
+  Gap:                  26.3pp  (notable — some benchmark-specific learning)
+=================================================================

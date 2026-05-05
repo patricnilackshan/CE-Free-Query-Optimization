@@ -1,0 +1,87 @@
+
+======================================================================
+HALO PARAMETERS
+======================================================================
+  ε (C5 confidence margin for C3 fallback) = 0.15
+  δ (bandit margin for L3 override)         = 0.2
+  κ (C5 prior strength in bandit)           = 10.0
+  N_RUNS (Monte Carlo runs for L3)          = 1000
+
+======================================================================
+HALO-STATIC  (Layer 0 + Layer 2: C5+C3 hybrid, deterministic)
+======================================================================
+
+  Scenario                       PG         S²     HALO-S    vs PG    vs S²  C5-hi  C3-fb    Acc
+  ----------------------------------------------------------------------------------------
+  JOB Non-Indexed            589.66     212.85     211.43   +64.1%    +0.7%     12    101    19%
+  JOB Indexed                140.73    4166.38     145.66    -3.5%   +96.5%     53     60    68%
+  TPC-DS Non-Indexed        6738.21   10084.21    6745.25    -0.1%   +33.1%     27     27    91%
+  TPC-DS Indexed            6713.12   10049.22    6712.37    +0.0%   +33.2%     29     25    96%
+  ----------------------------------------------------------------------------------------
+  TOTAL                    14181.72   24512.65   13814.71    +2.6%   +43.6%
+
+  Comparison to baselines:
+    C3   13,816.28s  →  HALO-static 13814.71s  (delta vs C3: +1.57s)
+    C5   13,779.75s  →  HALO-static 13814.71s  (delta vs C5: -34.96s)
+
+  Layer routing (all scenarios):
+    L0-safety    :   90 queries  (CTE hard-blocked → PG)
+    C5-high      :  121 queries  (|P_C5 − τ*| ≥ 0.15)
+    C3-fallback  :  213 queries  (|P_C5 − τ*| < 0.15)
+
+======================================================================
+HALO-FULL  (Layer 0 + 2 + 3: adds Thompson Sampling bandit, 1000 runs)
+======================================================================
+
+  All records: 424  |  L0-fixed (CTE/unparseable): 90  |  Bandit-eligible: 334
+
+  L0 fixed penalty (CTE → PG):  5411.74s
+  Bandit queries mean penalty:  8412.51s  (±60.17s)
+  HALO-full total (mean):       13824.25s  (±60.17s)
+  Bandit override rate:         7.8% of bandit decisions
+
+  Convergence (within 1% of final avg): step ~63 of 334 bandit queries
+
+======================================================================
+FULL COMPARISON — All Approaches
+======================================================================
+
+  Approach                  Total (s)     vs PG       vs C3
+  --------------------------------------------------------
+  Pure PostgreSQL            14181.72     +0.0%         —  
+  Pure Simpli²               24512.65       —           —  
+  C3  Rule-Based             13816.28     +2.6%       +0.0s
+  C5  ML-Based               13779.75     +2.8%      +36.5s
+  HALO-static                13814.71     +2.6%       +1.6s
+  HALO-full (mean)           13824.25     +2.5%       -8.0s
+
+  HALO-full std dev: ±60.17s  (override rate: 7.8%)
+
+──────────────────────────────────────────────────────────────────────
+LAYER CONTRIBUTION ANALYSIS
+──────────────────────────────────────────────────────────────────────
+
+  Layer 0 (safety rules):   always correct on CTE queries
+  Layer 2 (C5+C3 hybrid):   +1.57s vs C3  (+34.96s vs C5)
+  Layer 3 (bandit add-on):  -9.54s vs HALO-static (mean, 1000 runs)
+
+  C3-fallback effectiveness (on 189 low-confidence queries):
+    C3 accuracy on those queries:   43.4%
+    C5 accuracy on those queries:   64.6%
+    C3 fallback benefit:            -21.2pp  (no benefit)
+
+======================================================================
+KEY FINDINGS
+======================================================================
+
+  1. HALO-static combines C5 and C3: uses C5 when |P-τ| ≥ 0.15,
+     falls back to C3's robust rules when confidence is low.
+     Result: 13814.71s  (delta vs C5: +34.96s)
+
+  2. HALO-full adds online adaptation (Thompson Sampling bandit):
+     Bandit overrides 7.8% of L2 decisions when highly confident.
+     Mean total: 13824.25s ±60.17s
+     Converges at step ~63 of 334 bandit records.
+
+  3. HALO-full vs baselines (mean):
+     vs C3: -7.97s  |  vs C5: -44.50s  |  vs PG: +2.5%

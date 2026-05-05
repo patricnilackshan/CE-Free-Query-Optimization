@@ -1,0 +1,24 @@
+======================================================================
+C5 LOGISTIC REGRESSION — Simulation Results
+======================================================================
+  Threshold τ*=0.720  Train acc=68.4%  CV acc=66.4%
+
+── JOB ──────────────────────────────────────────────────────────────
+  Non-indexed:
+    PG=589.66s  S²=212.85s  C5=208.31s  vs PG:+64.7%  vs S²:+2.1%
+    Timeouts avoided: 0  |  Missed wins: 6
+  Indexed:
+    PG=140.73s  S²=4166.38s  C5=122.30s  vs PG:+13.1%  vs S²:+97.1%
+    Timeouts avoided: 9  |  Missed wins: 7
+── TPC-DS ───────────────────────────────────────────────────────────
+  Non-indexed:
+    PG=6738.21s  S²=10084.21s  C5=6737.38s  vs PG:+0.0%  vs S²:+33.2%
+    Timeouts avoided: 11  |  Missed wins: 3
+  Indexed:
+    PG=6713.12s  S²=10049.22s  C5=6711.76s  vs PG:+0.0%  vs S²:+33.2%
+    Timeouts avoided: 11  |  Missed wins: 4
+
+── OVERALL ─────────────────────────────────────────────────────────
+  PG=14181.72s  S²=24512.65s  C5=13779.75s
+  vs PG: +2.8%   vs S²: +43.8%
+  C3 baseline: 13816.28s  →  delta vs C3: -36.53s

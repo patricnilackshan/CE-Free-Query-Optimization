@@ -1,0 +1,32 @@
+============================================================
+C4 BENCHMARK — Selectivity-Aware Cost Model Results
+============================================================
+  Queries benchmarked: 41 (C4-rewritten, non-indexed)
+  Valid (no timeout): 30
+
+  Mode                      Total   Timeouts
+  ------------------------------------------
+  PG Native                119.77s  (from CSV)
+  S² Baseline              136.06s         11
+  C4 Enhanced              105.70s         11
+
+  C4 vs S² Baseline: +30.36s  (+22.3%)
+  C4 vs PG Native:   +14.07s  (+11.7%)
+
+  C4 beats S² on: 21/30 queries
+  C4 beats PG on: 21/30 queries
+
+  Top C4 wins over S² baseline:
+    Q7    S²=6.554s  C4=0.529s  saved=6.026s  (12.40× faster)
+    Q17   S²=5.906s  C4=0.156s  saved=5.750s  (37.84× faster)
+    Q25   S²=5.686s  C4=0.281s  saved=5.405s  (20.22× faster)
+    Q6    S²=99.104s  C4=94.363s  saved=4.741s  (1.05× faster)
+    Q35   S²=2.513s  C4=0.577s  saved=1.937s  (4.36× faster)
+    Q22   S²=6.676s  C4=4.822s  saved=1.854s  (1.38× faster)
+    Q10   S²=1.781s  C4=0.400s  saved=1.381s  (4.45× faster)
+    Q3    S²=0.851s  C4=0.021s  saved=0.829s  (39.94× faster)
+    Q45   S²=0.706s  C4=0.099s  saved=0.608s  (7.16× faster)
+    Q85   S²=0.666s  C4=0.084s  saved=0.582s  (7.92× faster)
+
+  Saved: /home/ubuntu/DB Project/results/c4_benchmark.csv
+============================================================

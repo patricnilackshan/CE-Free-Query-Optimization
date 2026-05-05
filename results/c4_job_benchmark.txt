@@ -1,0 +1,22 @@
+=================================================================
+C4 JOB BENCHMARK — Non-Indexed
+=================================================================
+
+  Mode                           Wall (s)   Timeouts   Penalty (s)
+  -------------------------------------------------------------
+  PostgreSQL native                140.97          0        140.97
+  Simpli² baseline                 153.75          0        153.75
+  Simpli² + C4                     153.95          0        153.95
+
+  Valid query pairs (all three ran): 113/113
+
+  C4 beats Simpli² baseline: 56/113 queries  (0.68s saved)
+  C4 beats PostgreSQL:       63/113 queries  (14.69s saved)
+  S² beats PostgreSQL:       65/113 queries
+
+─────────────────────────────────────────────────────────────────
+  Penalty totals (300s per timeout):
+    PG native:        140.97s
+    Simpli² baseline: 153.75s  (-9.1% vs PG)
+    Simpli² + C4:     153.95s  (-9.2% vs PG,  -0.1% vs S²)
+=================================================================

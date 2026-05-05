@@ -1,0 +1,37 @@
+=================================================================
+OPTION 3 — COMBINED C4 + C5 SYSTEM
+=================================================================
+
+  C5 routing decisions are kept exactly as-is.
+  Only change: when C5 picks Simpli² on TPC-DS non-indexed,
+  swap in the C4-rewritten query time where available.
+
+  C4 substitutions applied: 4 queries
+  Time saved by C4 swaps:   1.13s
+
+─────────────────────────────────────────────────────────────────
+  Scenario                  C5 only       C4+C5     Δ (saved)
+  ---------------------------------------------------------
+  JOB Non-indexed            208.31s      208.31s        +0.00s
+  JOB Indexed                122.30s      122.30s        +0.00s
+  TPC-DS Non-indexed        6737.38s     6736.25s        +1.13s
+  TPC-DS Indexed            6711.76s     6711.76s        -0.00s
+  ---------------------------------------------------------
+  TOTAL                    13779.75s    13778.61s        +1.14s
+
+=================================================================
+FULL COMPARISON — All Systems
+=================================================================
+  System                              Total      vs PG      vs S²
+  ------------------------------------------------------------
+  Pure Simpli²                     24512.65s     -72.8%          —
+  Pure PostgreSQL                  14181.72s          —     +42.1%
+  C3 Rule-Based                    13816.28s      +2.6%     +43.6%
+  C5 ML-Based                      13779.75s      +2.8%     +43.8%
+  C4 + C5 Combined                 13778.61s      +2.8%     +43.8%
+
+  Interpretation:
+  C4+C5 saves an additional 1.14s over C5 alone.
+  The gain comes from 4 TPC-DS non-indexed queries where C5
+  routes to Simpli² and C4's selectivity ordering is faster.
+=================================================================
