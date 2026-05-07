@@ -49,6 +49,15 @@ thresholds (A=2, B=8). See `results/c3_v2_blind_test.txt`.
 R4 is added as an optional rule in `experiments/adaptive_c3.py` (toggle
 with `enable_r4=True`).
 
+**C5 `schema_type` feature removed (post-audit cleanup):**
+The original C5 used `schema_type` (=0 for JOB, =1 for TPC-DS) as a feature —
+literally the benchmark name. Removed it and switched to a single global
+threshold. CV accuracy: 66.4% → 66.7% (unchanged). Cross-benchmark accuracy:
+40.1% (unchanged). C5 total: 13,780s → 13,883s (+103s loss, because per-scenario
+thresholds were over-fitting the 2×2 scenario grid). Now methodologically
+clean — no benchmark name anywhere in the model. C5 remains in extended
+report scope; the cleaner version is honest but doesn't change paper scope.
+
 **Null result: R2 split (C3-v3) did NOT generalize.**
 We also tried splitting R2 into R2a + R2b. In-sample search found
 +14.84s gain (route Q17/Q18 to S²). Family-based blind test rejected:

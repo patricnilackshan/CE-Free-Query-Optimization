@@ -7,11 +7,15 @@ that predicts whether Simpli² or PostgreSQL is faster for a given query.
 Model:
   P(S² wins | x) = σ(w^T x)   where σ(z) = 1/(1+e^{-z})
 
-Feature vector (14 features with interaction terms):
+Feature vector (12 purely structural features with interaction terms):
   [n_tables, n_joins, n_fkpk, n_fkfk, fkfk_frac, density,
-   has_index, schema_type,
+   has_index,
    dc_max, star_score, fkfk_clique_density,           ← C6 topology
-   n_fkfk×has_index, n_tables×has_index, star_score×schema_type]
+   n_fkfk×has_index, n_tables×has_index]
+
+NOTE: schema_type (a 0/1 benchmark identifier) and star_score×schema_type
+were removed — they encoded the benchmark name as a feature, which
+contradicts the goal of structural generalisation.
 
 Training:
   L2-regularised logistic regression (scikit-learn L-BFGS solver).
@@ -50,11 +54,16 @@ OUT_TXT       = os.path.join(RESULTS_DIR, "c5_simulation.txt")
 
 TIMEOUT_S = 300.0
 
+# NOTE: schema_type (=0 for JOB, =1 for TPC-DS) was removed — it literally
+# encoded the benchmark name as a feature, making cross-benchmark
+# generalization impossible. The star_score×schema_type interaction was
+# also removed for the same reason. All remaining features are purely
+# structural (computed from query text + schema metadata).
 FEATURE_NAMES = [
     'n_tables', 'n_joins', 'n_fkpk', 'n_fkfk', 'fkfk_frac', 'density',
-    'has_index', 'schema_type',
+    'has_index',
     'dc_max', 'star_score', 'fkfk_clique_density',
-    'n_fkfk_x_has_index', 'n_tables_x_has_index', 'star_score_x_schema_type',
+    'n_fkfk_x_has_index', 'n_tables_x_has_index',
 ]
 
 
@@ -107,7 +116,8 @@ def build_training_set(feat_rows, job_ni, job_ix, tpcds_ni, tpcds_ix):
         dc_max    = float(r.get('dc_max') or 0.0)
         star_sc   = float(r.get('star_score') or 0.0)
         fkfk_cd   = float(r.get('fkfk_clique_density') or 0.0)
-        schema    = 1.0 if bench == 'TPC-DS' else 0.0
+        # NOTE: 'schema_type' intentionally not included as a feature
+        # (benchmark name encoded as a 0/1 indicator would harm generalisation).
 
         results_pairs = (
             [(False, job_ni.get(qid, {})),   (True, job_ix.get(qid, {}))]
@@ -125,8 +135,8 @@ def build_training_set(feat_rows, job_ni, job_ix, tpcds_ni, tpcds_ix):
             y_val  = 1.0 if (s2_t is not None and s2_t < pg_t) else 0.0
 
             base  = [n_tables, n_joins, n_fkpk, n_fkfk, fkfk_frac, density,
-                     has_ix, schema, dc_max, star_sc, fkfk_cd]
-            inter = [n_fkfk * has_ix, n_tables * has_ix, star_sc * schema]
+                     has_ix, dc_max, star_sc, fkfk_cd]
+            inter = [n_fkfk * has_ix, n_tables * has_ix]
 
             X_rows.append(base + inter)
             y_rows.append(y_val)
@@ -300,6 +310,7 @@ class QueryClassifier:
     # ── Inference ─────────────────────────────────────────────────────────────
 
     def _to_vec(self, feats):
+        # schema_type intentionally NOT used — see FEATURE_NAMES comment.
         n_tables  = float(feats.get('n_tables', 0) or 0)
         n_joins   = float(feats.get('n_joins', 0) or 0)
         n_fkpk    = float(feats.get('n_fkpk', 0) or 0)
@@ -307,13 +318,12 @@ class QueryClassifier:
         fkfk_frac = float(feats.get('fkfk_frac', 0) or 0)
         density   = float(feats.get('density', 0) or 0)
         has_ix    = 1.0 if feats.get('has_index') else 0.0
-        schema    = float(feats.get('schema_type', 0) or 0)
         dc_max    = float(feats.get('dc_max', 0) or 0)
         star_sc   = float(feats.get('star_score', 0) or 0)
         fkfk_cd   = float(feats.get('fkfk_clique_density', 0) or 0)
         base  = [n_tables, n_joins, n_fkpk, n_fkfk, fkfk_frac, density,
-                 has_ix, schema, dc_max, star_sc, fkfk_cd]
-        inter = [n_fkfk * has_ix, n_tables * has_ix, star_sc * schema]
+                 has_ix, dc_max, star_sc, fkfk_cd]
+        inter = [n_fkfk * has_ix, n_tables * has_ix]
         return np.array([base + inter], dtype=float)
 
     def predict_proba(self, feats):
@@ -323,17 +333,19 @@ class QueryClassifier:
         return float(self.model_.predict_proba(Xs)[0, 1])
 
     def decide(self, feats):
-        """Returns 'simpli2' or 'pg'. R1 (CTE→PG) applied first."""
+        """Returns 'simpli2' or 'pg'. R1 (CTE→PG) applied first.
+
+        Uses a single global threshold — per-scenario thresholds are still
+        computed and reported (see scenario_thresholds attribute) but only
+        for analysis. Using them at decision time would require knowing the
+        benchmark identity, which contradicts the goal of a structural model.
+        """
         if feats.get('has_cte') or feats.get('n_fkfk') is None:
             return 'pg'
         if not self.fitted:
             return _c3_fallback(feats)
         p = self.predict_proba(feats)
-        # Use per-scenario threshold if available
-        bench  = 'TPC-DS' if feats.get('schema_type', 0) == 1 else 'JOB'
-        is_ix  = bool(feats.get('has_index', False))
-        tau    = self.scenario_thresholds.get((bench, is_ix), self.threshold)
-        return 'simpli2' if p > tau else 'pg'
+        return 'simpli2' if p > self.threshold else 'pg'
 
     # ── Serialisation ─────────────────────────────────────────────────────────
 

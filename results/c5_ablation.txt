@@ -13,14 +13,14 @@ ABLATION RESULTS
   Variant                          CV acc   JOB-IX      Penalty
   ------------------------------------------------------------
   C3 Baseline (3 rules)                 —     ~67%    13816.28s
-  C5-base (no topology)             66.8%    80.7%     3079.76s
-  C5-full (with topology)           66.4%    78.7%     2998.73s
+  C5-base (no topology)             58.6%    72.8%     2424.79s
+  C5-full (with topology)           66.7%    78.5%     5227.48s
 
   Topology feature gain:
-    CV accuracy:   -0.3pp
-    Penalty delta: +81.03s  (C5-full better)
+    CV accuracy:   +8.1pp
+    Penalty delta: -2802.69s  (C5-base better)
 
   Interpretation:
   C6 topology features (dc_max, star_score, fkfk_clique_density) add
-  -0.3pp accuracy and save +81.03s in total penalty.
+  +8.1pp accuracy and save -2802.69s in total penalty.
 ============================================================

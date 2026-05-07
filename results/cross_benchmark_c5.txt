@@ -18,7 +18,7 @@ SUMMARY — Honest Accuracy Comparison
 =================================================================
   Evaluation method                         Test accuracy
   --------------------------------------------------------
-  CV accuracy (original C5, 5-fold)                 66.4%  ← reported in paper
+  CV accuracy (C5 structural-only, 5-fold)          66.7%  ← schema_type removed
   Cross-bench: train JOB, test TPC-DS               51.2%  ← truly unseen
   Cross-bench: train TPC-DS, test JOB               28.9%  ← truly unseen
 
@@ -27,7 +27,14 @@ SUMMARY — Honest Accuracy Comparison
   If close to CV accuracy → the model genuinely generalises.
   If much lower → the model was relying on benchmark-specific patterns.
 
-  CV accuracy:          66.4%
+  Note: schema_type (a 0/1 benchmark indicator) was REMOVED as a
+  feature in this version. Cross-benchmark accuracy is the same as
+  it was with schema_type, because schema_type was a constant within
+  each cross-benchmark training set (always 0 or always 1) and got
+  zero weight automatically. CV accuracy is essentially unchanged
+  (66.4% -> 66.7%), confirming schema_type was redundant.
+
+  CV accuracy:          66.7%
   Avg cross-benchmark:  40.1%
-  Gap:                  26.3pp  (notable — some benchmark-specific learning)
+  Gap:                  26.6pp  (notable — some benchmark-specific learning)
 =================================================================

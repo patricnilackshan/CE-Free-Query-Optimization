@@ -2,8 +2,11 @@
 C5 Ablation Study — Effect of C6 Topology Features
 ====================================================
 Trains two C5 variants and compares them:
-  - C5-base:  11 features  (no C6 topology)
-  - C5-full:  14 features  (with C6 topology + interactions)
+  - C5-base:  7 features  (structural only, no C6 topology, no interactions)
+  - C5-full:  12 features  (with C6 topology + interactions)
+
+NOTE: schema_type and its interaction with star_score were removed in the
+post-audit cleanup, so feature counts are 7 (was 8) and 12 (was 14).
 
 Reports accuracy difference and simulation penalty difference.
 
@@ -165,12 +168,14 @@ def main():
     X, y, meta = build_training_set(feat_rows, job_ni, job_ix, tpcds_ni, tpcds_ix)
     print(f"  {len(X)} samples, {int(y.sum())} S²-wins")
 
-    # Feature indices
-    # Full 14: [0..10 base+topology, 11..13 interactions]
-    # Base 8:  [0..7]  (no topology, no interactions)
-    # Base+interact: [0..7, 11..13] — no topology but keep interactions
-    base_mask  = list(range(8))                   # 8 features, no C6
-    full_mask  = list(range(14))                  # 14 features, all
+    # Feature indices (after schema_type removal, 12 total)
+    # Order: [n_tables, n_joins, n_fkpk, n_fkfk, fkfk_frac, density, has_index,
+    #         dc_max, star_score, fkfk_clique_density,
+    #         n_fkfk×has_index, n_tables×has_index]
+    # Base 7:  [0..6]  (no C6 topology, no interactions)
+    # Full 12: all
+    base_mask  = list(range(7))                   # 7 base features, no C6
+    full_mask  = list(range(12))                  # 12 features, all
 
     lines = []
     def p(s=''):

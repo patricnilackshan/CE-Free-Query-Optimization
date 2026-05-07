@@ -743,9 +743,25 @@ key_c4(T, J) = <span class="accent">|T|</span> × <span class="highlight">min_{B
     <strong>⚠ Extended technical report — not in the submitted paper.</strong>
     The submitted workshop paper covers C1+C2+C3+C4 only. C5/C6/C7/HALO are
     included here as the project's <em>extended</em> investigation. Cross-benchmark
-    accuracy of 40.1% (vs 66.4% CV) means the model does <em>not</em> generalize
+    accuracy of 40.1% (vs 66.7% CV) means the model does <em>not</em> generalize
     across benchmarks; we therefore present C3 (rule-based) as the more robust
     deployment choice in the paper.
+  </div>
+  <div style="background:#dbeafe; border-left:5px solid #2563eb; padding:12px 16px; border-radius:6px; margin-bottom:16px; font-size:0.9rem;">
+    <strong>+ Update: <code>schema_type</code> feature removed.</strong>
+    The original C5 had <code>schema_type</code> (=0 for JOB, =1 for TPC-DS) as a
+    feature — literally the benchmark name as an input. We removed it (and the
+    <code>star_score × schema_type</code> interaction) and switched from
+    per-scenario thresholds to a single global threshold. Result:
+    <ul style="margin:6px 0 0 18px; font-size:0.88rem;">
+      <li>CV accuracy: 66.4% → <b>66.7%</b> (unchanged; schema_type wasn't helping CV)</li>
+      <li>Cross-benchmark accuracy: 40.1% (unchanged; schema_type was constant in each cross-bench train set)</li>
+      <li>C5 total: 13,780s → <b>13,883s</b> (+103s loss — the per-scenario thresholds were over-fitting the 2×2 grid)</li>
+      <li>Feature weights: <code>star_score</code> now positively weighted (+3.02), doing the structural work schema_type used to encode trivially</li>
+    </ul>
+    The new C5 is methodologically cleaner — no benchmark name encoded anywhere
+    in the model. Headline number is slightly worse but honest. See
+    <code>results/c5_simulation.txt</code>.
   </div>
   <div class="section-header">
     <h2><span class="badge badge-purple">C5</span> ML Switching Policy &amp; <span class="badge badge-purple">C6</span> Graph Topology Features</h2>
@@ -818,13 +834,13 @@ else      → use PostgreSQL
       <div class="card-grid cols2" style="margin-top:12px; gap:8px;">
         <div class="stat-card stat-green">
           <div class="label">C5 Total Penalty</div>
-          <div class="value">13,780s</div>
-          <div class="sub">Best overall (in-sample)</div>
+          <div class="value">13,883s</div>
+          <div class="sub">post schema_type removal (was 13,780s)</div>
         </div>
         <div class="stat-card stat-blue">
-          <div class="label">Beats C3 by</div>
-          <div class="value">36s</div>
-          <div class="sub">Mainly JOB-IX wins</div>
+          <div class="label">delta vs C3</div>
+          <div class="value">+66s</div>
+          <div class="sub">C5 now worse than C3 baseline</div>
         </div>
       </div>
     </div>
