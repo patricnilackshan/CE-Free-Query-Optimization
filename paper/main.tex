@@ -619,7 +619,9 @@ lightweight features and routes around it.
 \subsection{Policy Design}
 
 Based on the empirical analysis in Section~\ref{sec:c2}, we propose a
-three-rule decision policy computed from lightweight structural query features:
+four-rule decision policy computed from lightweight structural query features.
+Each rule encodes a specific empirically-observed failure mechanism — we
+did not select rules from a hypothesis space, we read them off C2's data:
 
 \begin{enumerate}
   \item[\textbf{R1.}] \textbf{CTE, parse failure, or column-scope error}
