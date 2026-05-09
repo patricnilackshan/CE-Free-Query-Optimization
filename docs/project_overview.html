@@ -248,6 +248,18 @@
     0.87–0.94× geometric-mean speedup vs PG (a milder regression, not
     catastrophe). See <code>notes/tpcds_failure_categorization.txt</code>
     and <code>results/tpcds_corrected.txt</code>.
+    <br><br>
+    <strong>Alternative direction we did NOT pursue:</strong> extending
+    Simpli²'s SQL rewriter to handle CTEs, subqueries, window functions,
+    and <code>INTERVAL 'N days'</code> would be a legitimate contribution
+    in its own right — it would shrink R1's catchment and let C3's
+    algorithm-level rules (R2-R4) decide routing on more queries. We
+    deliberately scoped this paper to the algorithmic characterisation
+    (when CE-free succeeds/fails) rather than the software engineering
+    (extending the rewriter). The two contributions are complementary:
+    C3's structural routing generalises to any rewriter, so future
+    rewriter improvements automatically reduce R1's catchment without
+    affecting R2-R4. Discussed in paper §Discussion.
   </div>
 
   <div style="background:#dcfce7; border-left:5px solid #15803d; padding:14px 18px; border-radius:8px; margin-bottom:20px; font-size:0.9rem;">

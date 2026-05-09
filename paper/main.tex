@@ -1229,6 +1229,32 @@ All queries in JOB and TPC-DS are read-only \texttt{SELECT}s on a static dataset
 so the C3 hybrid total exactly equals what a real adaptive router would produce
 given identical timings.
 
+\textbf{Rewriter robustness — a complementary direction we did not take.}
+A reasonable alternative to C3's rule R1 (``route rewriter-failing queries
+to PG'') would be to \emph{extend} \sqs{}'s SQL rewriter to handle the
+constructs it currently rejects: CTEs (28 TPC-DS queries),
+subqueries with aggregates and window functions over derived tables
+(8 + 6 queries), and the \texttt{INTERVAL 'N days'} dialect token (13 queries).
+A more robust rewriter would shrink R1's catchment and let C3's algorithm-level
+rules (R2--R4) decide routing on a larger set of queries.
+
+We deliberately did not pursue this for three reasons.
+\emph{First}, the rewriter is a software-engineering artifact, while our
+contribution is the empirical characterisation of when CE-free ordering
+succeeds or fails as an \emph{algorithm}. The two are orthogonal: even with
+a perfect rewriter, the algorithmic failure modes (R2 index-blocking,
+R3 star-topology) persist unchanged.
+\emph{Second}, C3's structural routing approach generalises to any rewriter:
+if the rewriter is extended later, R1's coverage shrinks automatically and
+the remaining rules continue to fire on the same structural conditions.
+\emph{Third}, we benchmarked at SF=1 (TPC-DS); a robust rewriter is best
+validated at SF=10+ with diverse workloads, which is itself a sizeable
+contribution that deserves its own paper.
+
+Extending the rewriter to broaden \sqs{}'s applicability is therefore the
+natural next-step contribution, and the two papers (this one + a
+rewriter-engineering paper) would be complementary rather than competing.
+
 %% ================================================================
 \section{Conclusion}
 \label{sec:conclusion}

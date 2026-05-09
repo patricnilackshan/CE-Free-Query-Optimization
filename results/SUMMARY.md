@@ -49,6 +49,18 @@ thresholds (A=2, B=8). See `results/c3_v2_blind_test.txt`.
 R4 is added as an optional rule in `experiments/adaptive_c3.py` (toggle
 with `enable_r4=True`).
 
+**Complementary future-work direction: rewriter robustness.**
+A reasonable alternative (or complement) to C3's R1 ("route rewriter-failing
+queries to PG") would be to *extend* Simpli²'s rewriter to handle CTEs,
+subqueries with aggregates, window functions, and `INTERVAL 'N days'`
+dialect. A more robust rewriter would shrink R1's catchment and let
+C3's algorithmic rules (R2-R4) decide routing on more queries. We chose
+the algorithmic characterisation route (when CE-free succeeds/fails)
+rather than the rewriter-engineering route. The two are orthogonal: C3
+generalises to any rewriter, so future rewriter improvements reduce R1's
+catchment automatically without changing R2-R4. Friend's suggestion that
+we should acknowledge — added to paper §Discussion as a clear next-step.
+
 **C5 `schema_type` feature removed (post-audit cleanup):**
 The original C5 used `schema_type` (=0 for JOB, =1 for TPC-DS) as a feature —
 literally the benchmark name. Removed it and switched to a single global
