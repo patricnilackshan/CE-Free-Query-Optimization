@@ -33,3 +33,8 @@ Thumbs.db
 
 # ── Logs (keep CSVs and HTML, exclude raw logs) ───────────────────
 results/logs/
+
+# Environment
+.env
+.env.local
+.env.*.local
