@@ -28,8 +28,8 @@ class Logger:
 LOG = None
 
 DB_CONFIG = {
-    "dbname": "tpcds", "user": "postgres", "password": "postgres",
-    "host": "localhost", "port": 5432,
+    "dbname": "tpcds", "user": os.environ.get("PGUSER", "postgres"), "password": os.environ.get("PGPASSWORD", "postgres"),
+    "host": os.environ.get("PGHOST", "localhost"), "port": int(os.environ.get("PGPORT", "5432")),
 }
 
 BASE              = os.environ.get("DBPROJ_ROOT", "/home/ubuntu/DB Project")

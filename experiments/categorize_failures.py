@@ -49,8 +49,8 @@ def main():
             if not r['simpli2_s'] and r.get('cte_query', '') != 'True':
                 failures.append(int(r['query']))
 
-    conn = psycopg2.connect(dbname="tpcds", user="postgres", password="postgres",
-                            host="localhost", port=5432)
+    conn = psycopg2.connect(dbname="tpcds", user=os.environ.get("PGUSER", "postgres"), password=os.environ.get("PGPASSWORD", "postgres"),
+                            host=os.environ.get("PGHOST", "localhost"), port=int(os.environ.get("PGPORT", "5432")))
     conn.autocommit = True
 
     out = []

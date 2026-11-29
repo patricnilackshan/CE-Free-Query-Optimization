@@ -14,8 +14,8 @@ import os, re, psycopg2
 from operator import itemgetter
 from collections import OrderedDict
 
-DB = {"dbname": "imdb", "user": "postgres", "host": "localhost",
-      "port": 5432, "password": "postgres"}
+DB = {"dbname": "imdb", "user": os.environ.get("PGUSER", "postgres"), "host": os.environ.get("PGHOST", "localhost"),
+      "port": int(os.environ.get("PGPORT", "5432")), "password": os.environ.get("PGPASSWORD", "postgres")}
 
 BASE       = "/home/ubuntu/DB Project"
 QUERY_DIR  = os.path.join(BASE, "Simpli-Squared", "join-order-benchmark")

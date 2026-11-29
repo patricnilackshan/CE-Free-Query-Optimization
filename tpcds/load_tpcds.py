@@ -2,7 +2,7 @@
 import psycopg2, os, time
 
 TPCDS_DIR = "/home/ubuntu/tpcds-data"
-DB = {"dbname": "tpcds", "user": "postgres", "host": "localhost", "port": 5432, "password": "postgres"}
+DB = {"dbname": "tpcds", "user": os.environ.get("PGUSER", "postgres"), "host": os.environ.get("PGHOST", "localhost"), "port": int(os.environ.get("PGPORT", "5432")), "password": os.environ.get("PGPASSWORD", "postgres")}
 
 # TPC-DS tables in load order (dimension tables first, then fact tables)
 TABLES = [

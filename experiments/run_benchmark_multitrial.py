@@ -239,8 +239,8 @@ def main():
     log.write(f"Results CSV: {csv_path}\n")
     log.write(f"Started: {time.strftime('%Y-%m-%d %H:%M:%S')}\n\n")
 
-    conn = psycopg2.connect(dbname=args.db, user="postgres", password="postgres",
-                            host="localhost", port=5432)
+    conn = psycopg2.connect(dbname=args.db, user=os.environ.get("PGUSER", "postgres"), password=os.environ.get("PGPASSWORD", "postgres"),
+                            host=os.environ.get("PGHOST", "localhost"), port=int(os.environ.get("PGPORT", "5432")))
     conn.autocommit = True
 
     rows = []  # accumulating CSV rows

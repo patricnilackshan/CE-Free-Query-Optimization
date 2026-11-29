@@ -34,8 +34,8 @@ EXISTING_NI = os.path.join(RESULTS_DIR, "tpcds_results_nonindexed.csv")
 TIMEOUT_MS  = 300_000   # 300s per query
 TIMEOUT_S   = 300.0
 
-DB = {"dbname": "tpcds", "user": "postgres", "password": "postgres",
-      "host": "localhost", "port": 5432}
+DB = {"dbname": "tpcds", "user": os.environ.get("PGUSER", "postgres"), "password": os.environ.get("PGPASSWORD", "postgres"),
+      "host": os.environ.get("PGHOST", "localhost"), "port": int(os.environ.get("PGPORT", "5432"))}
 
 
 # ── Identify C4-rewritten queries ─────────────────────────────────────────────

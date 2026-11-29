@@ -14,8 +14,8 @@ import os, re, psycopg2
 from operator import itemgetter
 from collections import OrderedDict
 
-DB = {"dbname": "tpcds", "user": "postgres", "host": "localhost",
-      "port": 5432, "password": "postgres"}
+DB = {"dbname": "tpcds", "user": os.environ.get("PGUSER", "postgres"), "host": os.environ.get("PGHOST", "localhost"),
+      "port": int(os.environ.get("PGPORT", "5432")), "password": os.environ.get("PGPASSWORD", "postgres")}
 
 QUERY_DIR  = "/home/ubuntu/DB Project/tpcds/queries"
 OUTPUT_DIR = "/home/ubuntu/DB Project/tpcds/output-queries"

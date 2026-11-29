@@ -29,10 +29,10 @@ LOG = None  # set in main()
 # ── Config ──────────────────────────────────────────────────────────────────
 DB_CONFIG = {
     "dbname": "imdb",
-    "user": "postgres",
-    "password": "postgres",
-    "host": "localhost",
-    "port": 5432,
+    "user": os.environ.get("PGUSER", "postgres"),
+    "password": os.environ.get("PGPASSWORD", "postgres"),
+    "host": os.environ.get("PGHOST", "localhost"),
+    "port": int(os.environ.get("PGPORT", "5432")),
 }
 
 BASE = os.environ.get("DBPROJ_ROOT", "/home/ubuntu/DB Project")

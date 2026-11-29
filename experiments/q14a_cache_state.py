@@ -91,8 +91,8 @@ def main():
 
     # ── State A: multi-trial regime ────────────────────────────────
     out_lines += ["─" * 70, "STATE A — multi-trial regime", "─" * 70, ""]
-    conn = psycopg2.connect(dbname="imdb", user="postgres", password="postgres",
-                            host="localhost", port=5432)
+    conn = psycopg2.connect(dbname="imdb", user=os.environ.get("PGUSER", "postgres"), password=os.environ.get("PGPASSWORD", "postgres"),
+                            host=os.environ.get("PGHOST", "localhost"), port=int(os.environ.get("PGPORT", "5432")))
     conn.autocommit = True
     reset_session(conn)
     # Warm-up by running 1a..13d (in S² mode) once each
@@ -109,8 +109,8 @@ def main():
     out_lines += ["─" * 70, "STATE B — single-trial regime",
                   "         (113 PG-Native queries first, then 1a..13d S²)",
                   "─" * 70, ""]
-    conn = psycopg2.connect(dbname="imdb", user="postgres", password="postgres",
-                            host="localhost", port=5432)
+    conn = psycopg2.connect(dbname="imdb", user=os.environ.get("PGUSER", "postgres"), password=os.environ.get("PGPASSWORD", "postgres"),
+                            host=os.environ.get("PGHOST", "localhost"), port=int(os.environ.get("PGPORT", "5432")))
     conn.autocommit = True
     reset_session(conn)
     # Run all 113 JOB queries via PG-Native first (collapse=8)

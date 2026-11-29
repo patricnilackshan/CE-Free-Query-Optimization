@@ -26,8 +26,8 @@ CSV_OUT     = os.path.join(RESULTS_DIR, "c4_job_benchmark.csv")
 TXT_OUT     = os.path.join(RESULTS_DIR, "c4_job_benchmark.txt")
 LOG_OUT     = os.path.join(RESULTS_DIR, "c4_job_benchmark.log")
 
-DB = {"dbname": "imdb", "user": "postgres", "host": "localhost",
-      "port": 5432, "password": "postgres"}
+DB = {"dbname": "imdb", "user": os.environ.get("PGUSER", "postgres"), "host": os.environ.get("PGHOST", "localhost"),
+      "port": int(os.environ.get("PGPORT", "5432")), "password": os.environ.get("PGPASSWORD", "postgres")}
 
 TIMEOUT_MS  = 300_000   # 5 min per query
 TIMEOUT_S   = 300.0

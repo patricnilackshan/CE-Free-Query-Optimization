@@ -274,8 +274,8 @@ def build_topology_index():
     """
     import psycopg2
 
-    DB_IMDB  = {"dbname":"imdb",  "user":"postgres","password":"postgres","host":"localhost","port":5432}
-    DB_TPCDS = {"dbname":"tpcds", "user":"postgres","password":"postgres","host":"localhost","port":5432}
+    DB_IMDB  = {"dbname":"imdb",  "user":os.environ.get("PGUSER", "postgres"),"password":os.environ.get("PGPASSWORD", "postgres"),"host":os.environ.get("PGHOST", "localhost"),"port":int(os.environ.get("PGPORT", "5432"))}
+    DB_TPCDS = {"dbname":"tpcds", "user":os.environ.get("PGUSER", "postgres"),"password":os.environ.get("PGPASSWORD", "postgres"),"host":os.environ.get("PGHOST", "localhost"),"port":int(os.environ.get("PGPORT", "5432"))}
 
     def load_pks(db_config):
         conn = psycopg2.connect(**db_config)

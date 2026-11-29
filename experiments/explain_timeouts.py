@@ -85,8 +85,8 @@ def main():
       out_lines.append("")
 
       try:
-        conn = psycopg2.connect(dbname="imdb", user="postgres", password="postgres",
-                                host="localhost", port=5432)
+        conn = psycopg2.connect(dbname="imdb", user=os.environ.get("PGUSER", "postgres"), password=os.environ.get("PGPASSWORD", "postgres"),
+                                host=os.environ.get("PGHOST", "localhost"), port=int(os.environ.get("PGPORT", "5432")))
         conn.autocommit = True
         for qid in JOB_IX_TIMEOUTS:
             path = os.path.join(JOB_DIR, qid + ".sql")
@@ -116,8 +116,8 @@ def main():
       out_lines.append("       to a join sequence that materializes a giant intermediate.")
       out_lines.append("")
       try:
-        conn = psycopg2.connect(dbname="tpcds", user="postgres", password="postgres",
-                                host="localhost", port=5432)
+        conn = psycopg2.connect(dbname="tpcds", user=os.environ.get("PGUSER", "postgres"), password=os.environ.get("PGPASSWORD", "postgres"),
+                                host=os.environ.get("PGHOST", "localhost"), port=int(os.environ.get("PGPORT", "5432")))
         conn.autocommit = True
         for qid in TPCDS_NI_TIMEOUTS:
             path = os.path.join(TPCDS_DIR, f"query{qid}.sql")

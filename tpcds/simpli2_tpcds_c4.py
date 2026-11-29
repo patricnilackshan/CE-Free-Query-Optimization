@@ -19,8 +19,8 @@ from collections import OrderedDict
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'experiments'))
 from cost_model_c4 import StatsCache, tt_sort_c4 as _tt_sort_c4
 
-DB = {"dbname": "tpcds", "user": "postgres", "host": "localhost",
-      "port": 5432, "password": "postgres"}
+DB = {"dbname": "tpcds", "user": os.environ.get("PGUSER", "postgres"), "host": os.environ.get("PGHOST", "localhost"),
+      "port": int(os.environ.get("PGPORT", "5432")), "password": os.environ.get("PGPASSWORD", "postgres")}
 
 QUERY_DIR  = "/home/ubuntu/DB Project/tpcds/queries"
 OUTPUT_DIR = "/home/ubuntu/DB Project/tpcds/output-queries-c4"

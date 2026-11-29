@@ -74,6 +74,15 @@ sudo systemctl start postgresql
 sudo -u postgres createdb imdb
 sudo -u postgres createdb tpcds
 ```
+Connection settings are read from the standard PostgreSQL environment variables, defaulting to a local `postgres`/`postgres` setup:
+
+| Variable | Default |
+|----------|---------|
+| `PGHOST` | `localhost` |
+| `PGPORT` | `5432` |
+| `PGUSER` | `postgres` |
+| `PGPASSWORD` | `postgres` |
+
 Set `from_collapse_limit = 1` and `join_collapse_limit = 1` in `postgresql.conf` (critical for reproducing results). A pinned Docker image (PostgreSQL 16 + Python 3.11) and a `Makefile` (`make help`, `make test`) are also provided.
 
 ### Datasets

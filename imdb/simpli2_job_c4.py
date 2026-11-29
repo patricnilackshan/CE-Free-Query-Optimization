@@ -23,8 +23,8 @@ from collections import OrderedDict
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'experiments'))
 from cost_model_c4 import StatsCache, tt_sort_c4 as _tt_sort_c4
 
-DB = {"dbname": "imdb", "user": "postgres", "host": "localhost",
-      "port": 5432, "password": "postgres"}
+DB = {"dbname": "imdb", "user": os.environ.get("PGUSER", "postgres"), "host": os.environ.get("PGHOST", "localhost"),
+      "port": int(os.environ.get("PGPORT", "5432")), "password": os.environ.get("PGPASSWORD", "postgres")}
 
 BASE       = "/home/ubuntu/DB Project"
 QUERY_DIR  = os.path.join(BASE, "Simpli-Squared", "join-order-benchmark")

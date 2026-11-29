@@ -30,8 +30,8 @@ RESULTS_DIR = os.path.join(BASE, "results")
 OUT_CSV     = os.path.join(RESULTS_DIR, "c2_features.csv")
 OUT_TXT     = os.path.join(RESULTS_DIR, "c2_analysis.txt")
 
-DB_IMDB  = {"dbname":"imdb",  "user":"postgres","password":"postgres","host":"localhost","port":5432}
-DB_TPCDS = {"dbname":"tpcds", "user":"postgres","password":"postgres","host":"localhost","port":5432}
+DB_IMDB  = {"dbname":"imdb",  "user":os.environ.get("PGUSER", "postgres"),"password":os.environ.get("PGPASSWORD", "postgres"),"host":os.environ.get("PGHOST", "localhost"),"port":int(os.environ.get("PGPORT", "5432"))}
+DB_TPCDS = {"dbname":"tpcds", "user":os.environ.get("PGUSER", "postgres"),"password":os.environ.get("PGPASSWORD", "postgres"),"host":os.environ.get("PGHOST", "localhost"),"port":int(os.environ.get("PGPORT", "5432"))}
 
 
 # ── Load database metadata ────────────────────────────────────────────────────

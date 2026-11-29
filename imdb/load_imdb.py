@@ -2,7 +2,7 @@
 import psycopg2, os, time
 
 IMDB_DIR = "/home/ubuntu/DB Project/imdb"
-DB = {"dbname":"imdb","user":"postgres","host":"localhost","port":5432,"password":"postgres"}
+DB = {"dbname":"imdb","user":os.environ.get("PGUSER", "postgres"),"host":os.environ.get("PGHOST", "localhost"),"port":int(os.environ.get("PGPORT", "5432")),"password":os.environ.get("PGPASSWORD", "postgres")}
 
 TABLES = [
     "aka_name","aka_title","cast_info","char_name","comp_cast_type",
