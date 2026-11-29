@@ -38,3 +38,6 @@ results/logs/
 .env
 .env.local
 .env.*.local
+
+# Local Claude Code settings
+.claude/settings.local.json

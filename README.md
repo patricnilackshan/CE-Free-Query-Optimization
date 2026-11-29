@@ -60,8 +60,8 @@ Everything is pre-computed — open these in a browser:
 
 ### Installation
 ```bash
-git clone https://github.com/patricnilackshan/DB-Internal-Sem8-Project.git
-cd DB-Internal-Sem8-Project
+git clone https://github.com/patricnilackshan/ce-free-query-optimization.git
+cd ce-free-query-optimization
 conda create -n db-internals python=3.11 -y
 conda activate db-internals
 pip install -r requirements.txt
@@ -114,8 +114,9 @@ Scripts default to a `BASE` path (`/home/ubuntu/DB Project/`); update it at the 
 ## Project Structure
 
 ```
-DB-Internal-Sem8-Project/
+ce-free-query-optimization/
 ├── README.md                  # this file
+├── LICENSE                    # MIT license
 ├── Makefile                   # reproducibility entry points (make help)
 ├── Dockerfile                 # pinned PostgreSQL 16 + Python 3.11
 ├── requirements.txt           # pinned Python dependencies
