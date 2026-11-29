@@ -60,8 +60,8 @@ Everything is pre-computed — open these in a browser:
 
 ### Installation
 ```bash
-git clone https://github.com/patricnilackshan/ce-free-query-optimization.git
-cd ce-free-query-optimization
+git clone https://github.com/patricnilackshan/CE-Free-Query-Optimization.git
+cd CE-Free-Query-Optimization
 conda create -n db-internals python=3.11 -y
 conda activate db-internals
 pip install -r requirements.txt
@@ -123,7 +123,7 @@ Scripts default to a `BASE` path (`/home/ubuntu/DB Project/`); update it at the 
 ## Project Structure
 
 ```
-ce-free-query-optimization/
+CE-Free-Query-Optimization/
 ├── README.md                  # this file
 ├── LICENSE                    # MIT license
 ├── Makefile                   # reproducibility entry points (make help)
